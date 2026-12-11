@@ -1,0 +1,369 @@
+<!DOCTYPE html><html lang="id"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEVERMIND — Fungsional Arsitektural</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Syne:wght@700;800&amp;display=swap" rel="stylesheet">
+  <meta name="view-transition" content="same-origin">
+  <link rel="prefetch" href="https://draft-905e0829-37e8-4712-b80b-2e425a7ea4f4.preview.superdesign.dev" as="document">
+  <link rel="prefetch" href="https://draft-73c7d02d-9575-4dce-863c-1e413e6603c0.preview.superdesign.dev" as="document">
+  <link rel="prefetch" href="https://draft-bb40009b-9009-4240-9516-ffaecde73a2e.preview.superdesign.dev" as="document">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Syne"', '"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#1C1C1E',
+              gray: '#E4E5E7',
+              card: '#F2F2F4',
+              muted: '#6E6E73',
+              border: '#E5E5EA',
+              surface: '#E3E4E6'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://api.fontshare.com/v2/css?f[]=syne@700,800&f[]=plus-jakarta-sans@400,500,600,700,800&display=swap');
+    
+    html { scroll-behavior: smooth; overflow-x: hidden; }
+    body { background-color: #FFFFFF; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+
+    .scroll-progress-bar { transform-origin: left; transition: transform 0.1s linear; }
+    
+    /* Superdesign Motion System */
+    [data-rev] { opacity: 0; transform: translateY(24px); transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+    [data-rev].revealed { opacity: 1; transform: translateY(0); }
+
+    .reveal-stagger span { display: inline-block; opacity: 0; transform: translateY(100%); transition: all 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+    .reveal-stagger.revealed span { opacity: 1; transform: translateY(0); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @media (prefers-reduced-motion: reduce) {
+      [data-rev], .reveal-stagger span { opacity: 1; transform: none; transition: none; }
+    }
+
+    .nav-grid-item { border-right: 1px solid #E5E5EA; }
+    .nav-grid-item:last-child { border-right: none; }
+
+    /* View Transitions for NEVERMIND Aesthetic */
+    html { background-color: #FFFFFF; }
+    @view-transition { navigation: auto; }
+
+    header { view-transition-name: main-navigation; }
+    footer { view-transition-name: main-footer; }
+    #nav-logo-link { view-transition-name: brand-logo; }
+    main, section:not(header, footer) { view-transition-name: main-content; }
+
+    ::view-transition-old(main-navigation),
+    ::view-transition-new(main-navigation),
+    ::view-transition-old(main-footer),
+    ::view-transition-new(main-footer),
+    ::view-transition-old(brand-logo),
+    ::view-transition-new(brand-logo) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(main-content) {
+      animation: 0.3s ease-out both fade-out;
+    }
+    ::view-transition-new(main-content) {
+      animation: 0.3s ease-in 0.1s both fade-in;
+    }
+
+    @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  </style>
+</head>
+<body>
+  <div class="min-h-screen bg-white text-brand-dark" data-sd-id="1">
+    <!-- 1. STICKY HEADER & SCROLL PROGRESS -->
+    <header class="sticky top-0 z-50 bg-white border-b border-brand-border" data-sd-id="2">
+      <div class="flex items-stretch justify-between h-[68px]" data-sd-id="3">
+        <div class="flex items-center px-10 border-r border-brand-border shrink-0" data-sd-id="4">
+          <a href="/" id="nav-logo-link" class="font-display font-extrabold text-xl tracking-[0.18em] text-brand-dark uppercase" data-sd-id="5">
+            NEVERMIND
+          </a>
+        </div>
+        
+        <nav class="hidden lg:flex items-center divide-x divide-brand-border flex-1" data-sd-id="6">
+          <a href="/katalog" id="nav-katalog-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors" data-sd-id="7">
+            KATALOG
+          </a>
+          <a href="https://draft-905e0829-37e8-4712-b80b-2e425a7ea4f4.preview.superdesign.dev" id="nav-tentang-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors" data-sd-id="8">
+            TENTANG KAMI
+          </a>
+          <div class="relative group h-full flex items-center" data-sd-id="9">
+            <button class="h-full flex items-center gap-1.5 px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors" data-sd-id="10">
+              <span data-sd-id="11">FAQ</span>
+              <iconify-icon icon="lucide:chevron-down" class="w-3 h-3 text-brand-muted transition-transform group-hover:rotate-180"></iconify-icon>
+            </button>
+            <div class="hidden group-hover:block absolute top-[68px] left-0 w-56 bg-white border border-brand-border shadow-sm py-2 z-50" data-sd-id="12">
+              <a href="#" id="sub-size-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50" data-sd-id="13">BAGAIMANA MEMILIH UKURAN?</a>
+              <a href="#" id="sub-shipping-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50" data-sd-id="14">BERAPA LAMA PENGIRIMAN?</a>
+              <a href="#" id="sub-care-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50" data-sd-id="15">BAGAIMANA CARA RETUR?</a>
+            </div>
+          </div>
+          <a href="https://draft-73c7d02d-9575-4dce-863c-1e413e6603c0.preview.superdesign.dev" id="nav-kontak-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors" data-sd-id="16">
+            KONTAK
+          </a>
+        </nav>
+
+        <div class="flex items-stretch divide-x divide-brand-border shrink-0" data-sd-id="17">
+          <div class="hidden xl:flex items-center px-8" data-sd-id="18">
+            <iconify-icon icon="lucide:search" class="w-4 h-4 text-brand-muted mr-3"></iconify-icon>
+            <input type="text" placeholder="Cari produk..." class="w-40 text-xs bg-transparent text-brand-dark placeholder-brand-muted focus:outline-none" data-sd-id="19">
+          </div>
+          <button id="wishlist-btn" class="flex items-center justify-center w-[68px] hover:bg-neutral-50 transition-colors" data-sd-id="20">
+            <iconify-icon icon="lucide:heart" class="text-[18px] text-brand-dark"></iconify-icon>
+          </button>
+          <button id="cart-toggle-btn" class="relative flex items-center justify-center w-[72px] bg-brand-dark text-white hover:bg-neutral-800 transition-colors" data-sd-id="21">
+            <iconify-icon icon="lucide:shopping-bag" class="text-[18px]"></iconify-icon>
+            <span id="cart-count" class="absolute top-3.5 right-3.5 w-4 h-4 rounded-full bg-white text-brand-dark text-[10px] font-bold flex items-center justify-center" data-sd-id="22">0</span>
+          </button>
+        </div>
+      </div>
+      <div id="scroll-progress" class="scroll-progress-bar absolute bottom-0 left-0 w-full h-[2px] bg-brand-dark scale-x-0 origin-left" data-sd-id="23"></div>
+    </header>
+
+    <!-- 2. HERO SECTION -->
+    <section class="relative h-[calc(100vh-68px)] bg-brand-surface overflow-hidden flex items-center px-10 md:px-20 border-b border-brand-border" data-sd-id="24">
+      <div class="max-w-[1440px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-20 items-center" data-sd-id="25">
+        <div class="z-10" data-sd-id="26">
+          <span class="block text-[10px] font-extrabold uppercase tracking-[0.4em] text-brand-muted mb-6 overflow-hidden" data-sd-id="27">
+             <span class="inline-block animate-[slideUp_0.8s_ease-out_forwards]" data-sd-id="28">COLLECTION 2026</span>
+          </span>
+          <h1 class="reveal-stagger font-display font-extrabold text-6xl md:text-[88px] leading-[0.92] uppercase tracking-tight text-brand-dark mb-8" data-sd-id="29">
+            <span class="block" data-sd-id="30">FUNGSIONAL</span>
+            <span class="block" data-sd-id="31">ARSITEKTURAL</span>
+          </h1>
+          <p class="text-sm md:text-base font-medium text-brand-muted max-w-sm mb-10 leading-relaxed overflow-hidden" data-sd-id="32">
+            <span class="inline-block opacity-0 translate-y-full animate-[fadeInUp_0.8s_ease-out_0.4s_forwards]" data-sd-id="33">
+              Mendefinisikan ulang pakaian fungsional dengan pendekatan minimalis arsitektural. Dibuat untuk mobilitas tinggi di lingkungan urban.
+            </span>
+          </p>
+          <div class="flex gap-4" data-sd-id="34">
+            <a href="/katalog" id="hero-cta-btn" class="px-10 py-5 bg-brand-dark text-white rounded-full text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-800 transition-all transform hover:scale-[1.02]" data-sd-id="35">
+              KE KATALOG
+            </a>
+          </div>
+        </div>
+        <div class="hidden lg:block relative h-full flex items-center justify-center" data-sd-id="36">
+           <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Studio Model" class="w-[80%] aspect-[4/5] object-cover grayscale shadow-2xl filter contrast-[1.05]" data-sd-id="37">
+           <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-white border border-brand-border p-8 flex items-center justify-center" data-sd-id="38">
+             <span class="text-[10px] font-bold uppercase tracking-widest leading-loose text-center" data-sd-id="39">
+                NEVERMIND<br>EST. 2026<br>SUB/ID
+             </span>
+           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. BESTSELLERS SECTION -->
+    <section id="bestsellers" class="py-24 px-10 md:px-20 border-b border-brand-border" data-sd-id="40">
+      <div class="max-w-[1440px] mx-auto" data-sd-id="41">
+        <div class="flex items-end justify-between mb-16" data-sd-id="42">
+          <div data-rev="" data-sd-id="43">
+            <span class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-muted mb-2 block" data-sd-id="44">TRENDING</span>
+            <h2 class="font-display font-extrabold text-4xl uppercase tracking-tight" data-sd-id="45">PALING LARIS</h2>
+          </div>
+          <a href="/katalog" id="view-all-link" class="text-[10px] font-bold uppercase tracking-widest border-b border-brand-dark pb-1 hover:text-brand-muted hover:border-brand-muted transition-colors" data-sd-id="46">
+            LIHAT SEMUA PRODUK
+          </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" data-sd-id="47">
+          <!-- Product 1 -->
+          <a href="https://draft-bb40009b-9009-4240-9516-ffaecde73a2e.preview.superdesign.dev" class="group cursor-pointer block" data-rev="" data-product-card data-product-id="technical-jacket-01" data-product-price="1499000" data-product-color="Charcoal" data-product-size="M" style="--d: 0ms" data-sd-id="48">
+            <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="49">
+              <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Technical Jacket" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="50">
+              <div class="absolute top-4 left-4 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" data-sd-id="51">
+                <span class="w-8 h-8 flex items-center justify-center bg-white/90 text-[10px] font-bold" data-sd-id="52">S</span>
+                <span class="w-8 h-8 flex items-center justify-center bg-white/90 text-[10px] font-bold" data-sd-id="53">M</span>
+                <span class="w-8 h-8 flex items-center justify-center bg-white/90 text-[10px] font-bold" data-sd-id="54">L</span>
+              </div>
+              <button class="absolute bottom-5 left-5 right-5 bg-brand-dark text-white py-4 rounded-full text-[10px] font-bold uppercase tracking-widest translate-y-10 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500" data-sd-id="55">
+                + TAMBAH KE KERANJANG
+              </button>
+            </div>
+            <div class="flex items-start justify-between" data-sd-id="56">
+              <div data-sd-id="57">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="58">JAKET TECHNICAL 01</h3>
+                <p class="text-[10px] text-brand-muted uppercase" data-sd-id="59">Outerwear — Charcoal</p>
+              </div>
+              <span class="text-[11px] font-bold uppercase" data-sd-id="60">Rp 1.499.000</span>
+            </div>
+          </a>
+
+          <!-- Product 2 -->
+          <div class="group cursor-pointer" data-rev="" data-product-card data-product-id="studio-pants-slim" data-product-price="849000" data-product-color="Black" style="--d: 45ms" data-sd-id="61">
+            <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="62">
+              <img src="https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Studio Pants" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="63">
+              <button class="absolute bottom-5 left-5 right-5 bg-brand-dark text-white py-4 rounded-full text-[10px] font-bold uppercase tracking-widest translate-y-10 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500" data-sd-id="64">
+                + TAMBAH KE KERANJANG
+              </button>
+            </div>
+            <div class="flex items-start justify-between" data-sd-id="65">
+              <div data-sd-id="66">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="67">STUDIO PANTS SLIM</h3>
+                <p class="text-[10px] text-brand-muted uppercase" data-sd-id="68">Bawahan — Black</p>
+              </div>
+              <span class="text-[11px] font-bold uppercase" data-sd-id="69">Rp 849.000</span>
+            </div>
+          </div>
+
+          <!-- Product 3 -->
+          <div class="group cursor-pointer" data-rev="" data-product-card data-product-id="architectural-hoodie" data-product-price="999000" data-product-color="Ash Grey" style="--d: 90ms" data-sd-id="70">
+            <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="71">
+              <img src="https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Hoodie" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="72">
+              <button class="absolute bottom-5 left-5 right-5 bg-brand-dark text-white py-4 rounded-full text-[10px] font-bold uppercase tracking-widest translate-y-10 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500" data-sd-id="73">
+                + TAMBAH KE KERANJANG
+              </button>
+            </div>
+            <div class="flex items-start justify-between" data-sd-id="74">
+              <div data-sd-id="75">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="76">ARCHITECTURAL HOODIE</h3>
+                <p class="text-[10px] text-brand-muted uppercase" data-sd-id="77">Atasan — Ash Grey</p>
+              </div>
+              <span class="text-[11px] font-bold uppercase" data-sd-id="78">Rp 999.000</span>
+            </div>
+          </div>
+
+          <!-- Product 4 -->
+          <div class="group cursor-pointer" data-rev="" data-product-card data-product-id="urban-cargo-trousers" data-product-price="899000" data-product-color="Black" style="--d: 135ms" data-sd-id="79">
+            <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="80">
+              <img src="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Cargo Trousers" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="81">
+              <button class="absolute bottom-5 left-5 right-5 bg-brand-dark text-white py-4 rounded-full text-[10px] font-bold uppercase tracking-widest translate-y-10 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-500" data-sd-id="82">
+                + TAMBAH KE KERANJANG
+              </button>
+            </div>
+            <div class="flex items-start justify-between" data-sd-id="83">
+              <div data-sd-id="84">
+                <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="85">URBAN CARGO TROUSERS</h3>
+                <p class="text-[10px] text-brand-muted uppercase" data-sd-id="86">Bawahan — Black</p>
+              </div>
+              <span class="text-[11px] font-bold uppercase" data-sd-id="87">Rp 899.000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. EDITORIAL BANNER -->
+    <section class="grid grid-cols-1 lg:grid-cols-2" data-sd-id="88">
+      <div class="relative aspect-square lg:aspect-auto h-[600px] overflow-hidden" data-sd-id="89">
+         <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Editorial" class="w-full h-full object-cover grayscale" data-sd-id="90">
+         <div class="absolute top-10 left-10 text-white z-10" data-sd-id="91">
+           <span class="text-[10px] font-bold tracking-[0.4em] uppercase" data-sd-id="92">LOOKBOOK</span>
+         </div>
+      </div>
+      <div class="bg-brand-dark text-white p-10 md:p-24 flex flex-col justify-center items-start" data-sd-id="93">
+        <h2 class="font-display font-extrabold text-4xl md:text-5xl uppercase tracking-tight mb-8 leading-tight" data-rev="" data-sd-id="94">
+          SOROTAN MUSIM<br>PANAS 2026
+        </h2>
+        <p class="text-sm text-neutral-400 max-w-sm mb-12 leading-loose" data-rev="" style="--d: 45ms" data-sd-id="95">
+          Koleksi terbatas yang mengeksplorasi hubungan antara tubuh, kain, dan ruang. Dirancang dengan presisi untuk kenyamanan optimal di bawah terik matahari urban.
+        </p>
+        <a href="/katalog" id="editorial-cta-btn" class="px-10 py-5 border border-white text-white rounded-full text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-white hover:text-brand-dark transition-all transform hover:scale-[1.02]" data-rev="" style="--d: 90ms" data-sd-id="96">
+          LIHAT KOLEKSI
+        </a>
+      </div>
+    </section>
+
+    <!-- 5. FOOTER MINIMALIS -->
+    <footer class="bg-white border-t border-brand-border py-24 px-10 md:px-20" data-sd-id="97">
+      <div class="max-w-[1440px] mx-auto" data-sd-id="98">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-20 items-start" data-sd-id="99">
+          <div class="max-w-xs" data-sd-id="100">
+            <a href="/" class="font-display font-extrabold text-2xl tracking-[0.18em] text-brand-dark uppercase block mb-8" data-sd-id="101">
+              NEVERMIND
+            </a>
+            <p class="text-xs text-brand-muted leading-loose" data-sd-id="102">
+              Kami mendefinisikan ulang pakaian fungsional dengan pendekatan minimalis arsitektural. Dibuat dengan presisi untuk memenuhi tuntutan mobilitas urban.
+            </p>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-x-20 gap-y-12" data-sd-id="103">
+            <div class="flex flex-col gap-5" data-sd-id="104">
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-dark" data-sd-id="105">BELANJA</span>
+              <a href="/katalog" id="f-katalog-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="106">Katalog</a>
+              <a href="#" id="f-laris-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="107">Paling Laris</a>
+              <a href="#" id="f-aksesori-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="108">Aksesori</a>
+            </div>
+            <div class="flex flex-col gap-5" data-sd-id="109">
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-dark" data-sd-id="110">BANTUAN</span>
+              <a href="#" id="f-shipping-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="111">Pengiriman</a>
+              <a href="#" id="f-returns-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="112">Retur</a>
+              <a href="#" id="f-faq-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="113">FAQ</a>
+            </div>
+            <div class="flex flex-col gap-5" data-sd-id="114">
+              <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-dark" data-sd-id="115">SOSIAL</span>
+              <a href="#" id="f-ig-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="116">Instagram</a>
+              <a href="#" id="f-tw-link" class="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors" data-sd-id="117">Twitter</a>
+            </div>
+          </div>
+        </div>
+        <div class="mt-24 pt-10 border-t border-brand-border flex flex-col md:flex-row justify-between items-center gap-8" data-sd-id="118">
+          <p class="text-[10px] text-brand-muted uppercase tracking-[0.2em]" data-sd-id="119">© 2026 NEVERMIND INDONESIA. SELURUH HAK CIPTA DILINDUNGI.</p>
+          <div class="flex gap-10 text-[10px] font-bold uppercase tracking-widest text-brand-dark" data-sd-id="120">
+            <a href="#" id="f-privasi-link" class="hover:text-brand-muted transition-colors" data-sd-id="121">Kebijakan Privasi</a>
+            <a href="#" id="f-syarat-link" class="hover:text-brand-muted transition-colors" data-sd-id="122">Syarat &amp; Ketentuan</a>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    // Scroll Progress Logic
+    window.addEventListener('scroll', () => {
+      const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+      const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      const scrolled = (winScroll / height);
+      document.getElementById('scroll-progress').style.transform = `scaleX(${scrolled})`;
+    });
+
+    // Intersection Observer for reveals
+    const revealOptions = {
+      threshold: 0.15,
+      rootMargin: '0px 0px -60px 0px'
+    };
+
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          if (entry.target.classList.contains('reveal-stagger')) {
+             entry.target.classList.add('revealed');
+             const spans = entry.target.querySelectorAll('span');
+             spans.forEach((span, i) => {
+               span.style.transitionDelay = `${i * 100}ms`;
+             });
+          } else {
+             const delay = entry.target.style.getPropertyValue('--d');
+             setTimeout(() => {
+               entry.target.classList.add('revealed');
+             }, parseInt(delay) || 0);
+          }
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, revealOptions);
+
+    document.querySelectorAll('[data-rev], .reveal-stagger').forEach(el => revealObserver.observe(el));
+
+  </script>
+  <script src="navigation.js" defer></script>
+
+</body></html>
