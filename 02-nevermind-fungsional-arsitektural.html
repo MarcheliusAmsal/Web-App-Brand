@@ -65,7 +65,7 @@
     header { view-transition-name: main-navigation; }
     footer { view-transition-name: main-footer; }
     #nav-logo-link { view-transition-name: brand-logo; }
-    main, section:not(header, footer) { view-transition-name: main-content; }
+    main { view-transition-name: main-content; }
 
     ::view-transition-old(main-navigation),
     ::view-transition-new(main-navigation),
@@ -86,6 +86,34 @@
 
     @keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
     @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+    .hero-section { min-height: calc(100dvh - 68px); height: auto; overflow: visible; }
+    .hero-copy, .hero-media { min-width: 0; }
+    .hero-media { display: flex; align-items: center; justify-content: center; }
+    .hero-image { width: min(80%, 560px); max-height: 72dvh; }
+    .product-meta { min-width: 0; }
+    .product-meta h3 { overflow-wrap: anywhere; }
+
+    @media (max-width: 1023px) {
+      .hero-section { padding-top: 3.5rem !important; padding-bottom: 3.5rem !important; }
+      .hero-image { width: min(100%, 460px); max-height: 62dvh; }
+      .hero-stamp { width: 6rem; height: 6rem; padding: 1rem; margin: -2rem 0 0 auto; }
+      .editorial-image { height: auto !important; min-height: 0; aspect-ratio: 1; }
+    }
+
+    @media (max-width: 639px) {
+      header > div:first-child > div:first-child { padding-left: 1rem !important; padding-right: 1rem !important; }
+      #nav-logo-link { font-size: .875rem !important; letter-spacing: .08em !important; }
+      #wishlist-btn { width: 52px; }
+      #cart-toggle-btn { width: 56px; }
+      [data-mobile-nav-toggle] { width: 52px; padding-left: .5rem; padding-right: .5rem; }
+      .hero-section { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+      .hero-grid { gap: 2.5rem; }
+      .hero-title { font-size: clamp(2.75rem, 13vw, 5.5rem) !important; line-height: .95; }
+      .hero-title, .hero-title > span { overflow-wrap: anywhere; word-break: break-word; }
+      .hero-title > span { display: block !important; width: auto !important; }
+      .hero-image { width: min(100%, 360px); max-height: 58dvh; }
+    }
   </style>
 </head>
 <body>
@@ -140,17 +168,17 @@
     </header>
 
     <!-- 2. HERO SECTION -->
-    <section class="relative h-[calc(100vh-68px)] bg-brand-surface overflow-hidden flex items-center px-10 md:px-20 border-b border-brand-border" data-sd-id="24">
-      <div class="max-w-[1440px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-20 items-center" data-sd-id="25">
-        <div class="z-10" data-sd-id="26">
+    <section class="hero-section relative bg-brand-surface flex items-center px-10 md:px-20 border-b border-brand-border" data-sd-id="24">
+      <div class="hero-grid max-w-[1440px] mx-auto w-full grid grid-cols-1 lg:grid-cols-2 gap-20 items-center" data-sd-id="25">
+        <div class="hero-copy z-10" data-sd-id="26">
           <span class="block text-[10px] font-extrabold uppercase tracking-[0.4em] text-brand-muted mb-6 overflow-hidden" data-sd-id="27">
              <span class="inline-block animate-[slideUp_0.8s_ease-out_forwards]" data-sd-id="28">COLLECTION 2026</span>
           </span>
-          <h1 class="reveal-stagger font-display font-extrabold text-6xl md:text-[88px] leading-[0.92] uppercase tracking-tight text-brand-dark mb-8" data-sd-id="29">
+          <h1 class="hero-title reveal-stagger font-display font-extrabold text-6xl md:text-[88px] leading-[0.92] uppercase tracking-tight text-brand-dark mb-8" data-sd-id="29">
             <span class="block" data-sd-id="30">FUNGSIONAL</span>
             <span class="block" data-sd-id="31">ARSITEKTURAL</span>
           </h1>
-          <p class="text-sm md:text-base font-medium text-brand-muted max-w-sm mb-10 leading-relaxed overflow-hidden" data-sd-id="32">
+          <p class="text-sm md:text-base font-medium text-brand-muted max-w-sm mb-10 leading-relaxed" data-sd-id="32">
             <span class="inline-block opacity-0 translate-y-full animate-[fadeInUp_0.8s_ease-out_0.4s_forwards]" data-sd-id="33">
               Mendefinisikan ulang pakaian fungsional dengan pendekatan minimalis arsitektural. Dibuat untuk mobilitas tinggi di lingkungan urban.
             </span>
@@ -161,9 +189,9 @@
             </a>
           </div>
         </div>
-        <div class="hidden lg:block relative h-full flex items-center justify-center" data-sd-id="36">
-           <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Studio Model" class="w-[80%] aspect-[4/5] object-cover grayscale shadow-2xl filter contrast-[1.05]" data-sd-id="37">
-           <div class="absolute -bottom-10 -left-10 w-40 h-40 bg-white border border-brand-border p-8 flex items-center justify-center" data-sd-id="38">
+        <div class="hero-media relative" data-sd-id="36">
+           <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Studio Model" width="1200" height="1500" fetchpriority="high" class="hero-image aspect-[4/5] object-cover grayscale shadow-2xl filter contrast-[1.05]" data-sd-id="37">
+           <div class="hero-stamp absolute -bottom-10 -left-10 w-40 h-40 bg-white border border-brand-border p-8 flex items-center justify-center" data-sd-id="38">
              <span class="text-[10px] font-bold uppercase tracking-widest leading-loose text-center" data-sd-id="39">
                 NEVERMIND<br>EST. 2026<br>SUB/ID
              </span>
@@ -187,7 +215,7 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" data-sd-id="47">
           <!-- Product 1 -->
-          <a href="https://draft-bb40009b-9009-4240-9516-ffaecde73a2e.preview.superdesign.dev" class="group cursor-pointer block" data-rev="" data-product-card data-product-id="technical-jacket-01" data-product-price="1499000" data-product-color="Charcoal" data-product-size="M" style="--d: 0ms" data-sd-id="48">
+           <div class="group cursor-pointer block" data-rev="" data-product-card data-product-id="technical-jacket-01" data-product-price="1499000" data-product-color="Charcoal" data-product-size="M" style="--d: 0ms" data-sd-id="48">
             <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="49">
               <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Technical Jacket" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="50">
               <div class="absolute top-4 left-4 flex flex-col gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-300" data-sd-id="51">
@@ -199,14 +227,14 @@
                 + TAMBAH KE KERANJANG
               </button>
             </div>
-            <div class="flex items-start justify-between" data-sd-id="56">
-              <div data-sd-id="57">
+             <div class="flex items-start justify-between gap-4" data-sd-id="56">
+               <div class="product-meta" data-sd-id="57">
                 <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="58">JAKET TECHNICAL 01</h3>
                 <p class="text-[10px] text-brand-muted uppercase" data-sd-id="59">Outerwear — Charcoal</p>
               </div>
               <span class="text-[11px] font-bold uppercase" data-sd-id="60">Rp 1.499.000</span>
             </div>
-          </a>
+           </div>
 
           <!-- Product 2 -->
           <div class="group cursor-pointer" data-rev="" data-product-card data-product-id="studio-pants-slim" data-product-price="849000" data-product-color="Black" style="--d: 45ms" data-sd-id="61">
@@ -216,8 +244,8 @@
                 + TAMBAH KE KERANJANG
               </button>
             </div>
-            <div class="flex items-start justify-between" data-sd-id="65">
-              <div data-sd-id="66">
+             <div class="flex items-start justify-between gap-4" data-sd-id="65">
+               <div class="product-meta" data-sd-id="66">
                 <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="67">STUDIO PANTS SLIM</h3>
                 <p class="text-[10px] text-brand-muted uppercase" data-sd-id="68">Bawahan — Black</p>
               </div>
@@ -233,8 +261,8 @@
                 + TAMBAH KE KERANJANG
               </button>
             </div>
-            <div class="flex items-start justify-between" data-sd-id="74">
-              <div data-sd-id="75">
+             <div class="flex items-start justify-between gap-4" data-sd-id="74">
+               <div class="product-meta" data-sd-id="75">
                 <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="76">ARCHITECTURAL HOODIE</h3>
                 <p class="text-[10px] text-brand-muted uppercase" data-sd-id="77">Atasan — Ash Grey</p>
               </div>
@@ -250,8 +278,8 @@
                 + TAMBAH KE KERANJANG
               </button>
             </div>
-            <div class="flex items-start justify-between" data-sd-id="83">
-              <div data-sd-id="84">
+             <div class="flex items-start justify-between gap-4" data-sd-id="83">
+               <div class="product-meta" data-sd-id="84">
                 <h3 class="text-[11px] font-bold uppercase tracking-wider mb-1" data-sd-id="85">URBAN CARGO TROUSERS</h3>
                 <p class="text-[10px] text-brand-muted uppercase" data-sd-id="86">Bawahan — Black</p>
               </div>
@@ -264,7 +292,7 @@
 
     <!-- 4. EDITORIAL BANNER -->
     <section class="grid grid-cols-1 lg:grid-cols-2" data-sd-id="88">
-      <div class="relative aspect-square lg:aspect-auto h-[600px] overflow-hidden" data-sd-id="89">
+      <div class="editorial-image relative aspect-square lg:aspect-auto h-[600px] overflow-hidden" data-sd-id="89">
          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Editorial" class="w-full h-full object-cover grayscale" data-sd-id="90">
          <div class="absolute top-10 left-10 text-white z-10" data-sd-id="91">
            <span class="text-[10px] font-bold tracking-[0.4em] uppercase" data-sd-id="92">LOOKBOOK</span>

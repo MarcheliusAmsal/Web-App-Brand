@@ -148,6 +148,122 @@
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value || 0);
   }
 
+  const productDetails = {
+    'technical-jacket-01': {
+      name: 'JAKET TECHNICAL 01', price: 1499000, color: 'Charcoal', category: 'Outerwear', defaultSize: 'M',
+      image: 'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 4, M: 8, L: 5, XL: 0 }
+    },
+    'studio-pants-slim': {
+      name: 'STUDIO PANTS SLIM', price: 849000, color: 'Black', category: 'Bawahan', defaultSize: 'M',
+      image: 'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 3, M: 6, L: 2, XL: 0 }
+    },
+    'architectural-hoodie': {
+      name: 'ARCHITECTURAL HOODIE', price: 999000, color: 'Ash Grey', category: 'Atasan', defaultSize: 'M',
+      image: 'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 2, M: 5, L: 4, XL: 1 }
+    },
+    'urban-cargo-trousers': {
+      name: 'URBAN CARGO TROUSERS', price: 899000, color: 'Black', category: 'Bawahan', defaultSize: 'L',
+      image: 'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 0, M: 3, L: 5, XL: 2 }
+    },
+    'modular-utility-vest': {
+      name: 'MODULAR UTILITY VEST', price: 1149000, color: 'Slate', category: 'Outerwear', defaultSize: 'M',
+      image: 'https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 2, M: 4, L: 2, XL: 0 }
+    },
+    'urban-crossbody-bag': {
+      name: 'URBAN CROSSBODY BAG', price: 549000, color: 'Black', category: 'Aksesori', defaultSize: 'All Size',
+      image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=1200&q=80',
+      sizes: { 'All Size': 7 }
+    },
+    'core-tech-tee': {
+      name: 'CORE TECH TEE', price: 349000, color: 'White', category: 'Atasan', defaultSize: 'M',
+      image: 'https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&fit=crop&w=1200&q=80',
+      sizes: { S: 4, M: 8, L: 3, XL: 1 }
+    }
+  };
+
+  function setupProductCardLinks() {
+    document.querySelectorAll('[data-product-card]').forEach((card) => {
+      if (card.dataset.productLinkReady) return;
+      const productId = card.dataset.productId;
+      if (!productId) return;
+
+      const product = productDetails[productId];
+      const name = product?.name || card.querySelector('h3')?.textContent.trim() || 'Produk';
+      card.dataset.productLinkReady = 'true';
+      card.setAttribute('role', 'link');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', `Lihat detail ${name}`);
+
+      const openDetail = () => {
+        window.location.href = `${routes.produk}?product=${encodeURIComponent(productId)}`;
+      };
+      card.addEventListener('click', (event) => {
+        if (event.target.closest('button, a, input, select, textarea')) return;
+        openDetail();
+      });
+      card.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        openDetail();
+      });
+    });
+  }
+
+  function setupProductDetail() {
+    const title = document.getElementById('product-title');
+    if (!title) return;
+    const productId = new URLSearchParams(window.location.search).get('product') || 'technical-jacket-01';
+    const product = productDetails[productId] || productDetails['technical-jacket-01'];
+    window.currentProduct = { id: productId in productDetails ? productId : 'technical-jacket-01', ...product };
+
+    document.title = `${product.name} — NEVERMIND`;
+    title.textContent = product.name;
+    document.getElementById('product-breadcrumb')?.replaceChildren(document.createTextNode(product.name));
+    document.getElementById('product-price')?.replaceChildren(document.createTextNode(formatPrice(product.price)));
+    const color = document.getElementById('product-color');
+    if (color) color.textContent = `PILIH WARNA: ${product.color}`;
+    const image = document.getElementById('product-main-image');
+    if (image) {
+      image.src = product.image;
+      image.alt = product.name;
+    }
+
+    const selector = document.getElementById('size-selector');
+    const availability = document.getElementById('product-availability');
+    if (!selector) return;
+    selector.replaceChildren();
+    const sizes = Object.entries(product.sizes);
+    sizes.forEach(([size, stock]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'size-btn py-4 border border-brand-border text-[11px] font-bold uppercase tracking-widest hover:border-brand-dark transition-all';
+      button.textContent = size;
+      button.dataset.size = size;
+      button.disabled = stock < 1;
+      button.classList.toggle('opacity-40', stock < 1);
+      button.classList.toggle('cursor-not-allowed', stock < 1);
+      button.addEventListener('click', () => {
+        if (stock < 1) return;
+        selectSize(button);
+        if (availability) availability.textContent = `TERSEDIA · ${stock} UNIT`;
+      });
+      selector.appendChild(button);
+    });
+
+    const defaultButton = [...selector.children].find((button) => button.textContent === product.defaultSize && !button.disabled)
+      || [...selector.children].find((button) => !button.disabled);
+    if (defaultButton) {
+      defaultButton.click();
+    } else if (availability) {
+      availability.textContent = 'STOK HABIS';
+    }
+  }
+
   function renderCartContents() {
     const itemsContainer = document.querySelector('[data-cart-items]');
     if (!itemsContainer) return;
@@ -471,6 +587,13 @@
         .mobile-nav-panel { max-height: 0; overflow: hidden; opacity: 0; transition: max-height 240ms ease, opacity 180ms ease; }
         .mobile-nav-panel.is-open { max-height: 420px; opacity: 1; }
         .mobile-nav-panel a { display: block; border-top: 1px solid #E5E5EA; padding: 16px 24px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+        @media (max-width: 639px) {
+          header > div:first-child > div:first-child { padding-left: 16px !important; padding-right: 16px !important; }
+          #nav-logo-link { font-size: 14px !important; letter-spacing: .08em !important; }
+          #wishlist-btn { width: 52px !important; }
+          #cart-toggle-btn { width: 56px !important; }
+          [data-mobile-nav-toggle] { width: 52px; padding-left: 8px; padding-right: 8px; }
+        }
         @media (prefers-reduced-motion: reduce) { .mobile-nav-panel { transition: none; } }
       `;
       document.head.appendChild(style);
@@ -519,6 +642,8 @@
   }
 
   localizeLinks();
+  setupProductCardLinks();
+  setupProductDetail();
   setupDropdowns();
   setupMobileNavigation();
   setupHeaderActions();

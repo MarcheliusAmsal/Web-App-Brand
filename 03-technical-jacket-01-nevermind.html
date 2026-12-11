@@ -99,7 +99,7 @@
         <span class="mx-3 text-brand-border" data-sd-id="27">/</span>
         <a href="#jaket" class="hover:text-brand-dark" data-sd-id="28">JAKET</a>
         <span class="mx-3 text-brand-border" data-sd-id="29">/</span>
-        <span class="text-brand-dark" data-sd-id="30">TECHNICAL JACKET 01</span>
+        <span id="product-breadcrumb" class="text-brand-dark" data-sd-id="30">TECHNICAL JACKET 01</span>
       </nav>
     </div>
 
@@ -122,7 +122,7 @@
           </button>
         </div>
         <div class="flex-1 bg-brand-card border border-brand-border" data-sd-id="42">
-          <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Technical Jacket Main" class="w-full h-full object-cover" data-sd-id="43">
+           <img id="product-main-image" src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="Technical Jacket Main" width="1200" height="1500" fetchpriority="high" class="w-full h-full object-cover" data-sd-id="43">
         </div>
       </div>
 
@@ -137,14 +137,14 @@
               <span class="text-[11px] text-brand-muted" data-sd-id="50">(42 Reviews)</span>
             </div>
           </div>
-          <h1 class="font-display font-extrabold text-4xl uppercase tracking-tight mb-4" data-sd-id="51">JAKET TECHNICAL 01</h1>
-          <p class="text-2xl font-display font-extrabold tracking-tight" data-sd-id="52">Rp 1.499.000</p>
+           <h1 id="product-title" class="font-display font-extrabold text-4xl uppercase tracking-tight mb-4" data-sd-id="51">JAKET TECHNICAL 01</h1>
+           <p id="product-price" class="text-2xl font-display font-extrabold tracking-tight" data-sd-id="52">Rp 1.499.000</p>
         </div>
 
         <!-- Variant & Size -->
         <div class="mb-10 space-y-8" data-sd-id="53">
           <div data-sd-id="54">
-            <span class="text-[10px] font-extrabold uppercase tracking-widest text-brand-muted block mb-4" data-sd-id="55">PILIH WARNA: CHARCOAL</span>
+             <span id="product-color" class="text-[10px] font-extrabold uppercase tracking-widest text-brand-muted block mb-4" data-sd-id="55">PILIH WARNA: CHARCOAL</span>
             <div class="flex gap-3" data-sd-id="56">
               <button class="w-10 h-10 rounded-full border-2 border-brand-dark bg-[#333333]" data-sd-id="57"></button>
               <button class="w-10 h-10 rounded-full border border-brand-border bg-[#1C1C1E]" data-sd-id="58"></button>
@@ -163,6 +163,7 @@
               <button onclick="selectSize(this)" class="size-btn py-4 border border-brand-border text-[11px] font-bold uppercase tracking-widest hover:border-brand-dark transition-all" data-sd-id="67">L</button>
               <button onclick="selectSize(this)" class="size-btn py-4 border border-brand-border text-[11px] font-bold uppercase tracking-widest hover:border-brand-dark transition-all" data-sd-id="68">XL</button>
             </div>
+             <p id="product-availability" class="mt-3 text-[10px] font-bold uppercase tracking-widest text-brand-muted" aria-live="polite">Pilih ukuran untuk melihat ketersediaan.</p>
           </div>
 
           <div class="flex gap-4" data-sd-id="69">
@@ -323,7 +324,7 @@
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" data-sd-id="145">
-          <div class="group cursor-pointer" data-sd-id="146">
+           <div class="group cursor-pointer" data-product-card data-product-id="studio-pants-slim" data-product-price="849000" data-product-color="Black" data-sd-id="146">
             <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="147">
               <img src="https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Studio Pants" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="148">
             </div>
@@ -335,7 +336,7 @@
               <span class="text-[11px] font-bold uppercase" data-sd-id="153">Rp 849.000</span>
             </div>
           </div>
-          <div class="group cursor-pointer" data-sd-id="154">
+           <div class="group cursor-pointer" data-product-card data-product-id="urban-cargo-trousers" data-product-price="899000" data-product-color="Black" data-sd-id="154">
             <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="155">
               <img src="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Cargo Trousers" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="156">
             </div>
@@ -347,7 +348,7 @@
               <span class="text-[11px] font-bold uppercase" data-sd-id="161">Rp 899.000</span>
             </div>
           </div>
-          <div class="group cursor-pointer" data-sd-id="162">
+           <div class="group cursor-pointer" data-product-card data-product-id="modular-utility-vest" data-product-price="1149000" data-product-color="Slate" data-sd-id="162">
             <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="163">
               <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Modular Vest" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="164">
             </div>
@@ -359,7 +360,7 @@
               <span class="text-[11px] font-bold uppercase" data-sd-id="169">Rp 1.149.000</span>
             </div>
           </div>
-          <div class="group cursor-pointer" data-sd-id="170">
+           <div class="group cursor-pointer" data-product-card data-product-id="core-tech-tee" data-product-price="349000" data-product-color="White" data-sd-id="170">
             <div class="relative aspect-[4/5] bg-brand-card overflow-hidden mb-5" data-sd-id="171">
               <img src="https://images.unsplash.com/photo-1488161628813-04466f872be2?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Core Tee" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" data-sd-id="172">
             </div>
@@ -471,13 +472,19 @@
 
     document.getElementById('add-to-cart-btn').addEventListener('click', () => {
       const activeSize = document.querySelector('.size-btn.active')?.textContent.trim() || '';
-      window.addProductToCart({
+      const product = window.currentProduct || {
         id: 'technical-jacket-01',
         name: 'JAKET TECHNICAL 01',
         price: 1499000,
-        image: document.querySelector('[alt="Technical Jacket Main"]')?.src || '',
-        size: activeSize,
         color: 'Charcoal'
+      };
+      window.addProductToCart({
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        image: document.getElementById('product-main-image')?.src || '',
+        size: activeSize,
+        color: product.color
       }, currentQty);
       
       // Simple visual feedback
