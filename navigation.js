@@ -7,12 +7,42 @@
     produk: '03-technical-jacket-01-nevermind.html',
     kontak: '04-hubungi-kami-nevermind-wear.html',
     tentang: '05-tentang-kami-nevermind.html',
-    pembayaran: '06-pembayaran-nevermind.html'
+    pembayaran: '06-pembayaran-nevermind.html',
+    admin: '07-admin-panel-nevermind.html'
   };
 
   const CART_ITEMS_KEY = 'nevermind-cart-items';
   const WISHLIST_ITEMS_KEY = 'nevermind-wishlist-items';
   const ORDERS_KEY = 'nevermind-orders';
+  const LEGACY_DEMO_ORDERS_KEY = 'nevermind-admin-demo-orders';
+  const USERS_KEY = 'nevermind-users';
+  const STOCK_KEY = 'nevermind-stock';
+  const AUTH_KEY = 'nevermind-auth-session';
+  const ORDER_STATUSES = ['MENUNGGU', 'DIPROSES', 'DIKIRIM', 'SELESAI'];
+  const SEEDED_USERS = [
+    {
+      id: 'usr-admin-01',
+      nama: 'Admin Studio',
+      email: 'admin@nevermind.id',
+      password: 'admin123',
+      role: 'ADMIN',
+      noHp: '',
+      alamat: '',
+      kota: '',
+      kodePos: ''
+    },
+    {
+      id: 'usr-user-01',
+      nama: 'Pelanggan Nevermind',
+      email: 'user@nevermind.id',
+      password: 'user123',
+      role: 'USER',
+      noHp: '',
+      alamat: '',
+      kota: '',
+      kodePos: ''
+    }
+  ];
   const FREE_SHIPPING_THRESHOLD = 1500000;
 
   const productDetails = {
@@ -151,6 +181,7 @@
     'nav-tentang-link': routes.tentang,
     'nav-kontak-link': routes.kontak,
     'nav-pembayaran-link': routes.pembayaran,
+    'nav-admin-link': routes.admin,
     'hero-cta-btn': routes.katalog,
     'view-all-link': routes.katalog,
     'editorial-cta-btn': routes.katalog,
@@ -198,17 +229,43 @@
     }).format(Math.round(Number(value) || 0));
   }
 
+  function normalizeEmail(value) {
+    return String(value || '').trim().toLowerCase();
+  }
+
+  function normalizeRole(value) {
+    const upper = String(value || '').trim().toUpperCase();
+    return upper === 'ADMIN' ? 'ADMIN' : upper === 'USER' ? 'USER' : '';
+  }
+
+  function getActiveCartKey() {
+    const session = getAuthSession();
+    if (!session || session.role !== 'USER' || !session.userId) return null;
+    return `${CART_ITEMS_KEY}:${session.userId}`;
+  }
+
   function getCartItems() {
-    const items = readStorage(CART_ITEMS_KEY, []);
+    const key = getActiveCartKey();
+    if (!key) return [];
+    const items = readStorage(key, []);
     return Array.isArray(items)
       ? items.filter((item) => item && item.id && Number(item.quantity) > 0)
       : [];
   }
 
   function setCartItems(items) {
-    writeStorage(CART_ITEMS_KEY, items);
+    const key = getActiveCartKey();
+    if (!key) {
+      syncCartCount();
+      window.dispatchEvent(new CustomEvent('nevermind:cart-change', { detail: { items: [] } }));
+      return;
+    }
+    const clean = Array.isArray(items)
+      ? items.filter((item) => item && item.id && Number(item.quantity) > 0)
+      : [];
+    writeStorage(key, clean);
     syncCartCount();
-    window.dispatchEvent(new CustomEvent('nevermind:cart-change', { detail: { items } }));
+    window.dispatchEvent(new CustomEvent('nevermind:cart-change', { detail: { items: clean } }));
   }
 
   function getCartCount() {
@@ -231,16 +288,716 @@
     window.dispatchEvent(new CustomEvent('nevermind:wishlist-change', { detail: { items: unique } }));
   }
 
+  /* ---- Single Source of Truth: Stock ---- */
+  function buildDefaultStockMap() {
+    const map = {};
+    Object.entries(productDetails).forEach(([id, detail]) => {
+      map[id] = { ...(detail.sizes || {}) };
+    });
+    return map;
+  }
+
+  function getStockMap() {
+    const defaults = buildDefaultStockMap();
+    const saved = readStorage(STOCK_KEY, null);
+    if (!saved || typeof saved !== 'object') return defaults;
+    const merged = { ...defaults };
+    Object.entries(defaults).forEach(([id, sizes]) => {
+      if (saved[id] && typeof saved[id] === 'object') {
+        merged[id] = { ...sizes };
+        Object.keys(sizes).forEach((size) => {
+          const val = saved[id][size];
+          if (typeof val === 'number' && Number.isFinite(val) && val >= 0) {
+            merged[id][size] = Math.floor(val);
+          }
+        });
+      }
+    });
+    return merged;
+  }
+
+  function getProductStockMap(productId) {
+    const map = getStockMap();
+    return map[productId] ? { ...map[productId] } : { ...(productDetails[productId]?.sizes || {}) };
+  }
+
+  function deductStock(items) {
+    if (!Array.isArray(items) || !items.length) return;
+    const map = getStockMap();
+    items.forEach((item) => {
+      const id = item?.id;
+      const size = item?.size || productDetails[id]?.defaultSize || 'M';
+      const qty = Math.max(0, Number(item?.quantity ?? item?.qty) || 0);
+      if (map[id] && typeof map[id][size] === 'number') {
+        map[id][size] = Math.max(0, map[id][size] - qty);
+      }
+    });
+    writeStorage(STOCK_KEY, map);
+  }
+
+  /* ---- Single Source of Truth: Users ---- */
+  function normalizeUserRecord(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = String(raw.id || '').trim();
+    const email = normalizeEmail(raw.email);
+    const role = normalizeRole(raw.role);
+    const password = String(raw.password || '');
+    if (!id || !email || !role || !password) return null;
+    return {
+      id,
+      nama: String(raw.nama || raw.name || '').trim() || 'Pelanggan',
+      email,
+      password,
+      role,
+      noHp: String(raw.noHp || raw.phone || '').trim(),
+      alamat: String(raw.alamat || raw.address || '').trim(),
+      kota: String(raw.kota || raw.city || '').trim(),
+      kodePos: String(raw.kodePos || raw.postal || '').trim()
+    };
+  }
+
+  function getUsers() {
+    const saved = readStorage(USERS_KEY, null);
+    let users = Array.isArray(saved) ? saved.map(normalizeUserRecord).filter(Boolean) : [];
+    let changed = !Array.isArray(saved);
+
+    SEEDED_USERS.forEach((seed) => {
+      const idx = users.findIndex((u) => u.email === seed.email);
+      if (idx < 0) {
+        users.push({ ...seed });
+        changed = true;
+      } else if (seed.role === 'ADMIN' && (users[idx].role !== 'ADMIN' || users[idx].id !== seed.id)) {
+        users[idx] = { ...users[idx], id: seed.id, role: 'ADMIN', password: seed.password };
+        changed = true;
+      }
+    });
+
+    if (changed) writeStorage(USERS_KEY, users);
+    return users;
+  }
+
+  function saveUsers(users) {
+    writeStorage(USERS_KEY, users);
+  }
+
+  function findUserById(userId) {
+    if (!userId) return null;
+    return getUsers().find((u) => u.id === userId) || null;
+  }
+
+  function findUserByEmail(email) {
+    const clean = normalizeEmail(email);
+    if (!clean) return null;
+    return getUsers().find((u) => u.email === clean) || null;
+  }
+
+  /* ---- Single Source of Truth: Orders ---- */
+  function buildInitialDemoOrders() {
+    const makeItem = (id, size, color, quantity) => {
+      const p = productDetails[id];
+      const img = p.swatches?.find((s) => s.name === color)?.image || p.image;
+      return {
+        id,
+        name: p.name,
+        nama: p.name,
+        price: p.price,
+        hargaSatuan: p.price,
+        image: img,
+        size,
+        ukuran: size,
+        color,
+        warna: color,
+        quantity,
+        qty: quantity
+      };
+    };
+    const makeOrder = ({ id, hoursAgo, paymentStatus, orderStatus, paymentMethod, methodLabel, items, shipping, shippingCost, discount = 0, discountLabel = '', noResi = '' }) => {
+      const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      const total = Math.max(0, subtotal - discount + shippingCost);
+      const createdAt = new Date(Date.now() - hoursAgo * 3600 * 1000).toISOString();
+      const alamatLengkap = [
+        shipping.address,
+        [shipping.city, shipping.postal].filter(Boolean).join(' ')
+      ].filter(Boolean).join(', ');
+      return {
+        id,
+        idPesanan: id,
+        userId: null,
+        emailPelanggan: normalizeEmail(shipping.email),
+        namaPelanggan: shipping.name,
+        alamatPengiriman: alamatLengkap,
+        subtotal,
+        ongkir: shippingCost,
+        totalHarga: total,
+        noResi,
+        tanggalPesan: createdAt,
+        createdAt,
+        status: paymentStatus,
+        orderStatus,
+        paymentMethod,
+        methodLabel,
+        _source: 'demo',
+        items,
+        shipping,
+        totals: {
+          subtotal,
+          discount,
+          discountLabel,
+          shipping: shippingCost,
+          autoFreeShip: shippingCost === 0,
+          shipMethod: shippingCost === 45000 ? 'express' : shippingCost === 35000 ? 'instant' : 'regular',
+          includedTax: Math.round(total - (total / 1.11)),
+          total
+        }
+      };
+    };
+
+    return [
+      makeOrder({
+        id: 'NVM-2026-410284',
+        hoursAgo: 2,
+        paymentStatus: 'PAID',
+        orderStatus: 'MENUNGGU',
+        paymentMethod: 'qris',
+        methodLabel: 'QRIS Instan',
+        items: [
+          makeItem('technical-jacket-01', 'M', 'Charcoal', 1),
+          makeItem('core-tech-tee', 'M', 'White', 1)
+        ],
+        shipping: {
+          name: 'Raka Pratama',
+          email: 'raka.pratama@email.id',
+          phone: '081234567890',
+          address: 'Jl. Dharmawangsa No. 48, Gubeng',
+          city: 'Surabaya',
+          postal: '60286',
+          notes: 'Titip di resepsionis lobi.',
+          methodLabel: 'Instant Kurir Surabaya'
+        },
+        shippingCost: 35000
+      }),
+      makeOrder({
+        id: 'NVM-2026-398152',
+        hoursAgo: 9,
+        paymentStatus: 'PENDING',
+        orderStatus: 'MENUNGGU',
+        paymentMethod: 'va',
+        methodLabel: 'Virtual Account BCA',
+        items: [
+          makeItem('architectural-hoodie', 'L', 'Ash Grey', 1)
+        ],
+        shipping: {
+          name: 'Nadia Kusuma',
+          email: 'nadia.kusuma@email.id',
+          phone: '081398765432',
+          address: 'Jl. Senopati Raya No. 19, Kebayoran Baru',
+          city: 'Jakarta Selatan',
+          postal: '12190',
+          notes: '',
+          methodLabel: 'Ekspres Next-Day'
+        },
+        shippingCost: 45000
+      }),
+      makeOrder({
+        id: 'NVM-2026-384920',
+        hoursAgo: 26,
+        paymentStatus: 'PAID',
+        orderStatus: 'DIPROSES',
+        paymentMethod: 'card',
+        methodLabel: 'Kartu VISA •••• 4242',
+        items: [
+          makeItem('studio-pants-slim', 'M', 'Black', 1),
+          makeItem('urban-crossbody-bag', 'All Size', 'Black', 1)
+        ],
+        shipping: {
+          name: 'Dimas Santoso',
+          email: 'dimas.santoso@email.id',
+          phone: '082145678910',
+          address: 'Jl. Braga No. 72, Sumur Bandung',
+          city: 'Bandung',
+          postal: '40111',
+          notes: 'Mohon kemas rapi untuk hadiah.',
+          methodLabel: 'Reguler (2–4 hari)'
+        },
+        shippingCost: 25000
+      }),
+      makeOrder({
+        id: 'NVM-2026-361409',
+        hoursAgo: 72,
+        paymentStatus: 'PAID',
+        orderStatus: 'SELESAI',
+        paymentMethod: 'ewallet',
+        methodLabel: 'E-Wallet GoPay',
+        items: [
+          makeItem('modular-utility-vest', 'M', 'Slate', 1),
+          makeItem('urban-cargo-trousers', 'L', 'Black', 1)
+        ],
+        shipping: {
+          name: 'Sinta Wijaya',
+          email: 'sinta.wijaya@email.id',
+          phone: '085612349876',
+          address: 'Jl. Malioboro No. 104, Danurejan',
+          city: 'Yogyakarta',
+          postal: '55213',
+          notes: '',
+          methodLabel: 'Reguler (2–4 hari)'
+        },
+        shippingCost: 0,
+        discount: 204800,
+        discountLabel: 'Diskon 10% (NEVERMIND10)',
+        noResi: 'NVMEXP8821049'
+      })
+    ];
+  }
+
+  function normalizeOrderStatus(order) {
+    const raw = String(order?.orderStatus || '').toUpperCase();
+    return ORDER_STATUSES.includes(raw) ? raw : 'MENUNGGU';
+  }
+
+  function normalizeOrderRecord(order) {
+    if (!order || typeof order !== 'object') return null;
+    const id = String(order.idPesanan || order.id || '').trim();
+    if (!id) return null;
+    const createdAt = order.tanggalPesan || order.createdAt || new Date().toISOString();
+    const items = Array.isArray(order.items) ? order.items.map((item) => {
+      const price = Math.max(0, Number(item.hargaSatuan ?? item.price) || 0);
+      const quantity = Math.max(1, Number(item.qty ?? item.quantity) || 1);
+      const name = String(item.nama || item.name || 'Produk');
+      const size = String(item.ukuran || item.size || '');
+      const color = String(item.warna || item.color || '');
+      return {
+        ...item,
+        name,
+        nama: name,
+        size,
+        ukuran: size,
+        color,
+        warna: color,
+        price,
+        hargaSatuan: price,
+        quantity,
+        qty: quantity
+      };
+    }) : [];
+    const shipping = order.shipping && typeof order.shipping === 'object' ? { ...order.shipping } : {};
+    const subtotal = Number(order.totals?.subtotal ?? order.subtotal ?? items.reduce((s, i) => s + i.price * i.quantity, 0));
+    const discount = Number(order.totals?.discount ?? 0);
+    const shippingCost = Number(order.totals?.shipping ?? order.ongkir ?? 0);
+    const total = Number(order.totals?.total ?? order.totalHarga ?? Math.max(0, subtotal - discount + shippingCost));
+    const emailPelanggan = normalizeEmail(order.emailPelanggan || shipping.email || '');
+    const namaPelanggan = String(order.namaPelanggan || shipping.name || '-').trim();
+    const alamatPengiriman = String(
+      order.alamatPengiriman ||
+      [shipping.address, [shipping.city, shipping.postal].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+    ).trim();
+    const orderStatus = normalizeOrderStatus(order);
+    return {
+      ...order,
+      id,
+      idPesanan: id,
+      userId: order.userId || null,
+      emailPelanggan,
+      namaPelanggan,
+      alamatPengiriman,
+      subtotal,
+      ongkir: shippingCost,
+      totalHarga: total,
+      noResi: String(order.noResi || '').trim(),
+      tanggalPesan: createdAt,
+      createdAt,
+      orderStatus,
+      _source: order._source === 'demo' ? 'demo' : 'checkout',
+      items,
+      shipping,
+      totals: {
+        ...(order.totals || {}),
+        subtotal,
+        discount,
+        shipping: shippingCost,
+        total
+      }
+    };
+  }
+
+  function loadUnifiedOrders() {
+    const savedRaw = window.localStorage.getItem(ORDERS_KEY);
+    let orders = [];
+    let needsSave = false;
+
+    if (savedRaw !== null) {
+      const parsed = readStorage(ORDERS_KEY, []);
+      if (Array.isArray(parsed)) {
+        orders = parsed.map(normalizeOrderRecord).filter(Boolean);
+      } else {
+        needsSave = true;
+      }
+    } else {
+      needsSave = true;
+    }
+
+    // One-time migration from legacy demo orders key into the unified nevermind-orders key
+    const legacyDemoRaw = window.localStorage.getItem(LEGACY_DEMO_ORDERS_KEY);
+    const hasDemo = orders.some((o) => o._source === 'demo');
+    if (!hasDemo) {
+      let seeded = [];
+      if (legacyDemoRaw !== null) {
+        const parsedDemo = readStorage(LEGACY_DEMO_ORDERS_KEY, []);
+        seeded = Array.isArray(parsedDemo) && parsedDemo.length
+          ? parsedDemo.map((o) => normalizeOrderRecord({ ...o, _source: 'demo', userId: null })).filter(Boolean)
+          : buildInitialDemoOrders();
+      } else {
+        seeded = buildInitialDemoOrders();
+      }
+      const existingIds = new Set(orders.map((o) => o.id));
+      seeded.forEach((o) => {
+        if (!existingIds.has(o.id)) orders.push(o);
+      });
+      needsSave = true;
+    }
+
+    if (legacyDemoRaw !== null) {
+      try { window.localStorage.removeItem(LEGACY_DEMO_ORDERS_KEY); } catch { /* noop */ }
+    }
+
+    orders.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    if (needsSave) writeStorage(ORDERS_KEY, orders);
+    return orders;
+  }
+
   function getOrders() {
-    const orders = readStorage(ORDERS_KEY, []);
-    return Array.isArray(orders) ? orders : [];
+    return loadUnifiedOrders();
+  }
+
+  function getUserOrders() {
+    const session = getAuthSession();
+    if (!session || session.role !== 'USER') return [];
+    const uid = session.userId;
+    const email = normalizeEmail(session.email);
+    return loadUnifiedOrders().filter((order) => {
+      if (order._source === 'demo' && !order.userId) return false;
+      if (order.userId) return order.userId === uid;
+      return Boolean(email && order.emailPelanggan === email);
+    });
+  }
+
+  function getOrderByIdForCurrentUser(orderId) {
+    if (!orderId) return null;
+    if (isAdmin()) {
+      return loadUnifiedOrders().find((o) => o.id === orderId) || null;
+    }
+    return getUserOrders().find((o) => o.id === orderId) || null;
   }
 
   function saveOrder(order) {
-    const orders = getOrders();
-    orders.unshift(order);
-    writeStorage(ORDERS_KEY, orders.slice(0, 20));
-    return order;
+    const session = getAuthSession();
+    if (!session || session.role !== 'USER') return null;
+    const orders = loadUnifiedOrders();
+    const userRecord = findUserById(session.userId);
+    const snapshotShipping = {
+      name: String(order.shipping?.name || userRecord?.nama || session.nama || '').trim(),
+      email: normalizeEmail(order.shipping?.email || userRecord?.email || session.email),
+      phone: String(order.shipping?.phone || userRecord?.noHp || '').trim(),
+      address: String(order.shipping?.address || userRecord?.alamat || '').trim(),
+      city: String(order.shipping?.city || userRecord?.kota || '').trim(),
+      postal: String(order.shipping?.postal || userRecord?.kodePos || '').trim(),
+      notes: String(order.shipping?.notes || '').trim(),
+      methodLabel: String(order.shipping?.methodLabel || '').trim()
+    };
+    const normalized = normalizeOrderRecord({
+      ...order,
+      userId: session.userId,
+      emailPelanggan: normalizeEmail(session.email),
+      namaPelanggan: snapshotShipping.name,
+      alamatPengiriman: [snapshotShipping.address, [snapshotShipping.city, snapshotShipping.postal].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+      shipping: snapshotShipping,
+      orderStatus: 'MENUNGGU',
+      noResi: '',
+      _source: 'checkout'
+    });
+    if (!normalized) return null;
+    orders.unshift(normalized);
+    writeStorage(ORDERS_KEY, orders);
+    window.dispatchEvent(new CustomEvent('nevermind:orders-change', { detail: { orderId: normalized.id, status: normalized.orderStatus } }));
+    return normalized;
+  }
+
+  function updateOrderPaymentStatus(orderId, paymentStatus) {
+    const session = getAuthSession();
+    if (!session || !orderId) return null;
+    const orders = loadUnifiedOrders();
+    const idx = orders.findIndex((o) => o.id === orderId);
+    if (idx < 0) return null;
+    const order = orders[idx];
+    if (session.role !== 'ADMIN' && order.userId !== session.userId) return null;
+    const updated = { ...order, status: String(paymentStatus || 'PAID').toUpperCase() };
+    orders[idx] = updated;
+    writeStorage(ORDERS_KEY, orders);
+    window.dispatchEvent(new CustomEvent('nevermind:orders-change', { detail: { orderId, paymentStatus: updated.status } }));
+    return updated;
+  }
+
+  function getAllAdminOrders() {
+    if (!isAdmin()) return [];
+    return loadUnifiedOrders();
+  }
+
+  function canAdvanceOrderStatus(currentStatus, nextStatus) {
+    const curIdx = ORDER_STATUSES.indexOf(String(currentStatus || '').toUpperCase());
+    const nextIdx = ORDER_STATUSES.indexOf(String(nextStatus || '').toUpperCase());
+    if (curIdx < 0 || nextIdx < 0) return false;
+    return nextIdx >= curIdx;
+  }
+
+  function updateOrderStatus(orderId, nextStatus, extras = {}) {
+    if (!isAdmin()) return null;
+    const status = String(nextStatus || '').toUpperCase();
+    if (!orderId || !ORDER_STATUSES.includes(status)) return null;
+
+    const orders = loadUnifiedOrders();
+    const idx = orders.findIndex((o) => o.id === orderId);
+    if (idx < 0) return null;
+
+    const current = orders[idx];
+    if (!canAdvanceOrderStatus(current.orderStatus, status)) {
+      return null;
+    }
+
+    const nextResi = extras && typeof extras.noResi === 'string'
+      ? extras.noResi.trim()
+      : current.noResi;
+
+    const updated = {
+      ...current,
+      orderStatus: status,
+      noResi: nextResi
+    };
+    orders[idx] = updated;
+    writeStorage(ORDERS_KEY, orders);
+    window.dispatchEvent(new CustomEvent('nevermind:orders-change', { detail: { orderId, status, noResi: nextResi } }));
+    return updated;
+  }
+
+  /* ---- Role-Based Auth Session (Frontend Simulation) ---- */
+  function getAuthSession() {
+    const raw = readStorage(AUTH_KEY, null);
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+    const email = normalizeEmail(raw.email);
+    const role = normalizeRole(raw.role);
+    if (!email || !role) {
+      try { window.localStorage.removeItem(AUTH_KEY); } catch { /* noop */ }
+      return null;
+    }
+    const user = findUserByEmail(email);
+    if (!user || user.role !== role || (raw.userId && raw.userId !== user.id)) {
+      try { window.localStorage.removeItem(AUTH_KEY); } catch { /* noop */ }
+      return null;
+    }
+    return {
+      userId: user.id,
+      name: user.nama,
+      nama: user.nama,
+      email: user.email,
+      role: user.role,
+      loggedInAt: raw.loggedInAt || new Date().toISOString()
+    };
+  }
+
+  function isLoggedIn() {
+    return Boolean(getAuthSession());
+  }
+
+  function isUser() {
+    const session = getAuthSession();
+    return Boolean(session && session.role === 'USER');
+  }
+
+  function isAdmin() {
+    const session = getAuthSession();
+    return Boolean(session && session.role === 'ADMIN');
+  }
+
+  function setAuthSession(session) {
+    if (!session) {
+      try { window.localStorage.removeItem(AUTH_KEY); } catch { /* noop */ }
+    } else {
+      writeStorage(AUTH_KEY, {
+        userId: session.userId,
+        nama: session.nama || session.name,
+        name: session.nama || session.name,
+        email: normalizeEmail(session.email),
+        role: normalizeRole(session.role),
+        loggedInAt: session.loggedInAt || new Date().toISOString()
+      });
+    }
+    syncCartCount();
+    syncRoleUI();
+    const activeSession = getAuthSession();
+    window.dispatchEvent(new CustomEvent('nevermind:cart-change', { detail: { items: getCartItems() } }));
+    window.dispatchEvent(new CustomEvent('nevermind:auth-change', { detail: { session: activeSession } }));
+  }
+
+  function isValidEmailFormat(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeEmail(value));
+  }
+
+  function loginWithCredentials(identifier, password) {
+    const cleanEmail = normalizeEmail(identifier);
+    const cleanPass = String(password || '');
+
+    if (!cleanEmail || !isValidEmailFormat(cleanEmail)) {
+      return { ok: false, message: 'Masukkan alamat email yang valid (contoh: user@nevermind.id).' };
+    }
+    if (cleanPass.length < 4) {
+      return { ok: false, message: 'Password minimal 4 karakter.' };
+    }
+
+    const user = findUserByEmail(cleanEmail);
+    if (!user || cleanPass !== user.password) {
+      return { ok: false, message: 'Email atau password tidak sesuai.' };
+    }
+
+    const nextSession = {
+      userId: user.id,
+      role: user.role,
+      nama: user.nama,
+      name: user.nama,
+      email: user.email,
+      loggedInAt: new Date().toISOString()
+    };
+    setAuthSession(nextSession);
+    return { ok: true, session: nextSession };
+  }
+
+  function registerUserAccount({ nama, email, password }) {
+    const cleanName = String(nama || '').trim();
+    const cleanEmail = normalizeEmail(email);
+    const cleanPass = String(password || '');
+
+    if (cleanName.length < 2) {
+      return { ok: false, message: 'Masukkan nama lengkap Anda (minimal 2 karakter).' };
+    }
+    if (!cleanEmail || !isValidEmailFormat(cleanEmail)) {
+      return { ok: false, message: 'Masukkan alamat email yang valid (contoh: nama@email.com).' };
+    }
+    if (cleanPass.length < 6) {
+      return { ok: false, message: 'Password minimal 6 karakter.' };
+    }
+
+    const users = getUsers();
+    if (users.some((u) => u.email === cleanEmail)) {
+      return { ok: false, message: 'Email sudah terdaftar. Silakan gunakan tab Masuk atau email lain.' };
+    }
+
+    const newUser = {
+      id: `usr-${Date.now()}-${Math.floor(100 + Math.random() * 899)}`,
+      nama: cleanName,
+      email: cleanEmail,
+      password: cleanPass,
+      role: 'USER',
+      noHp: '',
+      alamat: '',
+      kota: '',
+      kodePos: ''
+    };
+    users.push(newUser);
+    saveUsers(users);
+
+    const nextSession = {
+      userId: newUser.id,
+      role: 'USER',
+      nama: newUser.nama,
+      name: newUser.nama,
+      email: newUser.email,
+      loggedInAt: new Date().toISOString()
+    };
+    setAuthSession(nextSession);
+    return { ok: true, session: nextSession };
+  }
+
+  function updateCurrentUserProfile({ nama, noHp, alamat, kota, kodePos }) {
+    const session = getAuthSession();
+    if (!session || session.role !== 'USER') {
+      return { ok: false, message: 'Hanya akun User yang dapat mengubah profil pelanggan.' };
+    }
+    const cleanName = String(nama || '').trim();
+    if (cleanName.length < 2) {
+      return { ok: false, message: 'Nama lengkap minimal 2 karakter.' };
+    }
+
+    const users = getUsers();
+    const idx = users.findIndex((u) => u.id === session.userId);
+    if (idx < 0) {
+      return { ok: false, message: 'Akun tidak ditemukan.' };
+    }
+
+    const updatedUser = {
+      ...users[idx],
+      nama: cleanName,
+      noHp: String(noHp || '').trim(),
+      alamat: String(alamat || '').trim(),
+      kota: String(kota || '').trim(),
+      kodePos: String(kodePos || '').trim(),
+      role: 'USER'
+    };
+    users[idx] = updatedUser;
+    saveUsers(users);
+    setAuthSession({
+      ...session,
+      nama: updatedUser.nama,
+      name: updatedUser.nama
+    });
+    return { ok: true, user: updatedUser };
+  }
+
+  function getCurrentUserProfile() {
+    const session = getAuthSession();
+    if (!session) return null;
+    const user = findUserById(session.userId);
+    if (!user) return null;
+    const { password: _omitted, ...safeUser } = user;
+    return safeUser;
+  }
+
+  function loginAsUser(email, passcode) {
+    const res = loginWithCredentials(email, passcode);
+    if (!res.ok || res.session?.role !== 'USER') {
+      return { ok: false, message: res.message || 'Email atau password user tidak sesuai.' };
+    }
+    return res;
+  }
+
+  function loginAsAdmin(email, passcode) {
+    const res = loginWithCredentials(email, passcode);
+    if (!res.ok || res.session?.role !== 'ADMIN') {
+      return { ok: false, message: res.message || 'Email atau password admin tidak sesuai.' };
+    }
+    return res;
+  }
+
+  function requireUserForCart(noticeMessage) {
+    if (isAdmin()) {
+      showToast('GUNAKAN AKUN USER UNTUK BERBELANJA');
+      return false;
+    }
+    if (!isUser()) {
+      const message = noticeMessage || 'Silakan login terlebih dahulu untuk menambahkan produk ke keranjang.';
+      showToast('SILAKAN LOGIN TERLEBIH DAHULU');
+      openRoleAuthDialog(message, 'login');
+      return false;
+    }
+    return true;
+  }
+
+  function requireLoginForCart(noticeMessage) {
+    return requireUserForCart(noticeMessage);
+  }
+
+  function logoutSession() {
+    try { window.localStorage.removeItem(CART_ITEMS_KEY); } catch { /* noop */ }
+    setAuthSession(null);
   }
 
   function injectSharedStyles() {
@@ -303,12 +1060,87 @@
         outline: 2px solid #1C1C1E;
         outline-offset: 2px;
       }
-      @media (max-width: 639px) {
-        header > div:first-child > div:first-child { padding-left: 16px !important; padding-right: 16px !important; }
-        #nav-logo-link { font-size: 14px !important; letter-spacing: 0.1em !important; }
+      html, body { overflow-x: clip; }
+      header { width: 100%; max-width: 100%; overflow: visible; }
+      header > div:first-child { width: 100%; max-width: 100%; min-width: 0; overflow: visible; }
+      header > div:first-child > div:first-child { flex-shrink: 0; }
+      header > div:first-child > div:last-child { flex-shrink: 0; }
+      header nav { min-width: 0; overflow: visible; }
+      header nav > a, header nav > .group > button { white-space: nowrap; flex-shrink: 0; }
+      #auth-role-btn, #nav-account-wrap, #nav-admin-quick, #nav-logout-btn, #wishlist-btn, #cart-toggle-btn, #orders-history-btn { flex-shrink: 0; }
+      #cart-toggle-btn { position: relative; }
+      #cart-count { top: 12px !important; right: 12px !important; }
+      #cartDrawer, #wishlistDrawer {
+        position: fixed !important;
+        inset: 0 !important;
+        z-index: 70 !important;
+      }
+      #cartDrawer aside, #wishlistDrawer aside {
+        position: fixed !important;
+        top: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        width: min(100vw, 28rem) !important;
+        max-width: 100vw !important;
+        z-index: 71 !important;
+      }
+      @media (min-width: 1024px) and (max-width: 1279px) {
+        header > div:first-child > div:first-child { padding-left: 1.25rem !important; padding-right: 1.25rem !important; }
+        header nav > a, header nav > .group > button {
+          padding-left: 0.85rem !important;
+          padding-right: 0.85rem !important;
+          font-size: 10.5px !important;
+          letter-spacing: 0.06em !important;
+        }
+        #auth-role-btn { padding-left: 0.875rem !important; padding-right: 0.875rem !important; }
         #wishlist-btn { width: 52px !important; }
-        #cart-toggle-btn { width: 56px !important; }
-        [data-mobile-nav-toggle] { width: 56px; padding-left: 8px; padding-right: 8px; }
+        #cart-toggle-btn { width: 60px !important; }
+      }
+      @media (min-width: 1280px) and (max-width: 1439px) {
+        header > div:first-child > div:first-child { padding-left: 1.5rem !important; padding-right: 1.5rem !important; }
+        header nav > a, header nav > .group > button {
+          padding-left: 1.1rem !important;
+          padding-right: 1.1rem !important;
+          font-size: 11px !important;
+        }
+        header > div:first-child > div:last-child > div {
+          padding-left: 0.875rem !important;
+          padding-right: 0.875rem !important;
+        }
+        header > div:first-child > div:last-child > div input { width: 7.5rem !important; }
+        #auth-role-btn { padding-left: 0.9rem !important; padding-right: 0.9rem !important; }
+        #wishlist-btn { width: 56px !important; }
+        #cart-toggle-btn { width: 64px !important; }
+      }
+      @media (min-width: 1440px) {
+        header > div:first-child > div:first-child { padding-left: 2rem !important; padding-right: 2rem !important; }
+        header nav > a, header nav > .group > button {
+          padding-left: 1.5rem !important;
+          padding-right: 1.5rem !important;
+        }
+        header > div:first-child > div:last-child > div {
+          padding-left: 1.25rem !important;
+          padding-right: 1.25rem !important;
+        }
+        header > div:first-child > div:last-child > div input { width: 9.5rem !important; }
+        #wishlist-btn { width: 62px !important; }
+        #cart-toggle-btn { width: 68px !important; }
+      }
+      @media (max-width: 639px) {
+        header > div:first-child > div:first-child { padding-left: 12px !important; padding-right: 12px !important; }
+        #nav-logo-link { font-size: 13px !important; letter-spacing: 0.08em !important; white-space: nowrap !important; }
+        #auth-role-btn, #nav-account-btn, #nav-admin-quick, #nav-logout-btn { width: 42px !important; padding-left: 0 !important; padding-right: 0 !important; }
+        #wishlist-btn { width: 42px !important; }
+        #cart-toggle-btn { width: 46px !important; }
+        [data-mobile-nav-toggle] { width: 52px !important; padding-left: 6px !important; padding-right: 6px !important; font-size: 9.5px !important; white-space: nowrap !important; }
+      }
+      @media (max-width: 374px) {
+        header > div:first-child > div:first-child { padding-left: 10px !important; padding-right: 10px !important; }
+        #nav-logo-link { font-size: 11.5px !important; letter-spacing: 0.06em !important; }
+        #auth-role-btn, #nav-account-btn, #nav-admin-quick, #nav-logout-btn { width: 38px !important; }
+        #wishlist-btn { width: 38px !important; }
+        #cart-toggle-btn { width: 42px !important; }
+        [data-mobile-nav-toggle] { width: 46px !important; }
       }
       @media (prefers-reduced-motion: reduce) {
         .nav-menu, .mobile-nav-panel, .nm-drawer-backdrop, .nm-drawer-panel { transition: none !important; }
@@ -377,7 +1209,7 @@
       toast.id = 'navigation-toast';
       toast.setAttribute('role', 'status');
       toast.setAttribute('aria-live', 'polite');
-      toast.className = 'fixed bottom-8 left-1/2 z-[120] max-w-[90vw] -translate-x-1/2 translate-y-4 rounded-full bg-brand-dark px-7 py-3.5 text-center text-[10px] font-bold uppercase tracking-[0.14em] text-white opacity-0 shadow-xl transition-all duration-300 pointer-events-none';
+      toast.className = 'fixed bottom-6 left-1/2 z-[120] w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 translate-y-4 rounded-full bg-brand-dark px-5 sm:px-7 py-3 text-center text-[10px] font-bold uppercase tracking-[0.12em] leading-snug text-white opacity-0 shadow-xl transition-all duration-300 pointer-events-none break-words';
       document.body.appendChild(toast);
     }
     toast.textContent = message;
@@ -547,6 +1379,7 @@
       if (btn.dataset.wishlistAction === 'remove') {
         toggleProductWishlist(id);
       } else if (btn.dataset.wishlistAction === 'move-to-cart') {
+        if (!requireLoginForCart()) return;
         addProductToCart({
           id,
           name: product.name,
@@ -623,7 +1456,7 @@
       info.className = 'min-w-0 flex-1 flex flex-col justify-between';
       const titleLink = document.createElement('a');
       titleLink.href = `${routes.produk}?product=${encodeURIComponent(id)}`;
-      titleLink.className = 'text-[11px] font-bold uppercase tracking-wider hover:underline';
+      titleLink.className = 'text-[11px] font-bold uppercase tracking-wider hover:underline break-words';
       titleLink.textContent = product.name;
       info.appendChild(titleLink);
 
@@ -761,6 +1594,7 @@
     drawer.querySelector('[data-cart-backdrop]').addEventListener('click', () => closeCart());
     drawer.querySelector('[data-cart-close]').addEventListener('click', () => closeCart());
     drawer.querySelector('[data-checkout-btn]').addEventListener('click', () => {
+      if (!requireLoginForCart('Silakan login terlebih dahulu untuk melanjutkan ke pembayaran.')) return;
       if (getCartCount() < 1) {
         showToast('KERANJANG MASIH KOSONG — TAMBAHKAN PRODUK DULU');
         return;
@@ -785,9 +1619,10 @@
     lastCartTrigger = document.activeElement;
     syncCartCount();
     drawer.classList.remove('hidden');
+    void drawer.offsetWidth;
     requestAnimationFrame(() => {
-      backdrop.classList.remove('opacity-0');
-      panel.classList.remove('translate-x-full');
+      backdrop?.classList.remove('opacity-0');
+      panel?.classList.remove('translate-x-full');
       drawer.querySelector('[data-cart-close]')?.focus();
     });
   }
@@ -812,10 +1647,9 @@
   };
 
   function getMaxStock(productId, size) {
-    const detail = productDetails[productId];
-    if (!detail || !detail.sizes) return 99;
-    const stock = detail.sizes[size];
-    return typeof stock === 'number' && stock > 0 ? stock : 99;
+    const stockMap = getProductStockMap(productId);
+    const stock = stockMap[size];
+    return typeof stock === 'number' ? Math.max(0, stock) : 99;
   }
 
   function renderCartContents() {
@@ -865,7 +1699,7 @@
 
         const title = document.createElement('a');
         title.href = `${routes.produk}?product=${encodeURIComponent(item.id)}`;
-        title.className = 'block text-[11px] font-bold uppercase tracking-wider hover:underline';
+        title.className = 'block text-[11px] font-bold uppercase tracking-wider hover:underline break-words';
         title.textContent = item.name;
         details.appendChild(title);
 
@@ -933,6 +1767,7 @@
   }
 
   function addProductToCart(product, quantity = 1) {
+    if (!requireLoginForCart()) return 0;
     if (!product || !product.id || !product.name) return 0;
     const meta = productDetails[product.id];
     const size = product.size || meta?.defaultSize || 'M';
@@ -979,6 +1814,7 @@
       items[idx].quantity = Number(items[idx].quantity) - 1;
       if (items[idx].quantity <= 0) items.splice(idx, 1);
     } else if (action === 'increase') {
+      if (!requireLoginForCart()) return;
       const maxStock = getMaxStock(productId, size);
       if (Number(items[idx].quantity) >= maxStock) {
         showToast(`STOK MAKSIMAL ${maxStock} UNIT`);
@@ -1176,7 +2012,7 @@
     const availability = document.getElementById('product-availability');
     if (selector) {
       selector.replaceChildren();
-      const entries = Object.entries(product.sizes);
+      const entries = Object.entries(getProductStockMap(safeId));
       selector.className = `grid gap-3 ${entries.length === 1 ? 'grid-cols-1' : 'grid-cols-4'}`;
       entries.forEach(([size, stock]) => {
         const button = document.createElement('button');
@@ -1222,6 +2058,7 @@
     if (addBtn && !addBtn.dataset.detailCartReady) {
       addBtn.dataset.detailCartReady = 'true';
       addBtn.addEventListener('click', () => {
+        if (!requireLoginForCart()) return;
         if (!selectedSize || selectedMaxStock < 1) {
           showToast('SILAKAN PILIH UKURAN YANG TERSEDIA');
           return;
@@ -1248,6 +2085,7 @@
     if (buyNowBtn && !buyNowBtn.dataset.detailBuyReady) {
       buyNowBtn.dataset.detailBuyReady = 'true';
       buyNowBtn.addEventListener('click', () => {
+        if (!requireLoginForCart('Silakan login terlebih dahulu untuk membeli produk.')) return;
         if (!selectedSize || selectedMaxStock < 1) {
           showToast('SILAKAN PILIH UKURAN YANG TERSEDIA');
           return;
@@ -1491,6 +2329,878 @@
     syncWishlistUI();
   }
 
+  /* ---- Role Auth Modal (Login / Daftar) & Account Profile Modal ---- */
+  function isCurrentAdminPage() {
+    const file = window.location.pathname.split('/').pop() || '';
+    return file === routes.admin || document.body.dataset.page === 'admin';
+  }
+
+  function makeStatusMeta(status) {
+    const key = String(status || 'MENUNGGU').toUpperCase();
+    return {
+      MENUNGGU: { label: 'Menunggu', cls: 'border border-amber-200 bg-amber-50 text-amber-800', dot: 'bg-amber-600' },
+      DIPROSES: { label: 'Diproses', cls: 'border border-neutral-300 bg-neutral-100 text-brand-dark', dot: 'bg-brand-dark' },
+      DIKIRIM: { label: 'Dikirim', cls: 'border border-sky-200 bg-sky-50 text-sky-800', dot: 'bg-sky-600' },
+      SELESAI: { label: 'Selesai', cls: 'border border-emerald-200 bg-emerald-50 text-emerald-800', dot: 'bg-emerald-600' }
+    }[key] || { label: 'Menunggu', cls: 'border border-amber-200 bg-amber-50 text-amber-800', dot: 'bg-amber-600' };
+  }
+
+  function formatOrderDate(iso) {
+    try {
+      return new Date(iso).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch {
+      return '-';
+    }
+  }
+
+  function switchAuthDialogTab(dialog, tab) {
+    const isRegister = tab === 'register';
+    const loginTab = dialog.querySelector('[data-auth-tab="login"]');
+    const regTab = dialog.querySelector('[data-auth-tab="register"]');
+    const loginForm = dialog.querySelector('[data-auth-form]');
+    const regForm = dialog.querySelector('[data-register-form]');
+    const titleEl = dialog.querySelector('#role-auth-title');
+    const errEl = dialog.querySelector('[data-auth-error]');
+    const regErrEl = dialog.querySelector('[data-register-error]');
+
+    if (loginTab && regTab) {
+      loginTab.setAttribute('aria-selected', String(!isRegister));
+      regTab.setAttribute('aria-selected', String(isRegister));
+      loginTab.className = !isRegister
+        ? 'flex-1 border-b-2 border-brand-dark py-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-dark transition-colors'
+        : 'flex-1 border-b-2 border-transparent py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-muted hover:text-brand-dark transition-colors';
+      regTab.className = isRegister
+        ? 'flex-1 border-b-2 border-brand-dark py-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-dark transition-colors'
+        : 'flex-1 border-b-2 border-transparent py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-muted hover:text-brand-dark transition-colors';
+    }
+    if (loginForm) loginForm.classList.toggle('hidden', isRegister);
+    if (regForm) regForm.classList.toggle('hidden', !isRegister);
+    if (titleEl) titleEl.textContent = isRegister ? 'Daftar Akun' : 'Masuk Akun';
+    if (errEl) errEl.classList.add('hidden');
+    if (regErrEl) regErrEl.classList.add('hidden');
+  }
+
+  function ensureRoleAuthDialog() {
+    let dialog = document.getElementById('role-auth-dialog');
+    if (dialog) return dialog;
+
+    dialog = document.createElement('dialog');
+    dialog.id = 'role-auth-dialog';
+    dialog.setAttribute('closedby', 'any');
+    dialog.setAttribute('aria-labelledby', 'role-auth-title');
+    dialog.className = 'w-[min(92vw,440px)] max-h-[90vh] overflow-y-auto p-0 border border-brand-dark bg-white text-brand-dark shadow-2xl';
+    dialog.innerHTML = `
+      <div class="flex items-start justify-between border-b border-brand-border px-6 py-5">
+        <div>
+          <p class="text-[9px] font-extrabold uppercase tracking-[0.28em] text-brand-muted">Identitas Pengguna</p>
+          <h2 id="role-auth-title" class="mt-1 font-display text-lg font-extrabold uppercase tracking-wider text-brand-dark">Masuk Akun</h2>
+        </div>
+        <form method="dialog">
+          <button type="submit" aria-label="Tutup dialog akun" class="flex h-10 w-10 items-center justify-center border border-brand-border text-brand-dark hover:bg-neutral-100 transition-colors">
+            <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+          </button>
+        </form>
+      </div>
+
+      <div class="flex border-b border-brand-border px-6" role="tablist" aria-label="Pilihan masuk atau daftar">
+        <button type="button" role="tab" data-auth-tab="login" aria-selected="true" class="flex-1 border-b-2 border-brand-dark py-3 text-[11px] font-extrabold uppercase tracking-[0.16em] text-brand-dark transition-colors">
+          Masuk
+        </button>
+        <button type="button" role="tab" data-auth-tab="register" aria-selected="false" class="flex-1 border-b-2 border-transparent py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-brand-muted hover:text-brand-dark transition-colors">
+          Daftar
+        </button>
+      </div>
+
+      <p data-auth-notice role="status" class="hidden mx-6 mt-5 border border-brand-border bg-brand-card px-3.5 py-2.5 text-xs font-medium text-brand-dark leading-relaxed"></p>
+
+      <form data-auth-form class="p-6 space-y-4" novalidate>
+        <div>
+          <label for="auth-identity-input" class="block text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark mb-1.5">Email</label>
+          <input id="auth-identity-input" type="email" autocomplete="username" placeholder="nama@email.com" required class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+        </div>
+        <div>
+          <label for="auth-password-input" class="block text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark mb-1.5">Password</label>
+          <div class="relative">
+            <input id="auth-password-input" type="password" autocomplete="current-password" placeholder="Masukkan password" required class="w-full border border-brand-border bg-white px-4 py-3 pr-11 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            <button type="button" data-auth-toggle-pass aria-label="Tampilkan password" class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-brand-muted hover:text-brand-dark">
+              <iconify-icon icon="lucide:eye" class="text-base"></iconify-icon>
+            </button>
+          </div>
+        </div>
+        <p data-auth-error role="alert" class="hidden border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 leading-relaxed"></p>
+        <button type="submit" class="w-full rounded-full bg-brand-dark py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors">
+          Masuk
+        </button>
+      </form>
+
+      <form data-register-form class="hidden p-6 space-y-4" novalidate>
+        <div>
+          <label for="reg-name-input" class="block text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark mb-1.5">Nama Lengkap</label>
+          <input id="reg-name-input" type="text" autocomplete="name" placeholder="Nama lengkap Anda" required class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+        </div>
+        <div>
+          <label for="reg-email-input" class="block text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark mb-1.5">Email</label>
+          <input id="reg-email-input" type="email" autocomplete="email" placeholder="nama@email.com" required class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+        </div>
+        <div>
+          <label for="reg-password-input" class="block text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark mb-1.5">Password</label>
+          <div class="relative">
+            <input id="reg-password-input" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter" required class="w-full border border-brand-border bg-white px-4 py-3 pr-11 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            <button type="button" data-reg-toggle-pass aria-label="Tampilkan password" class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-brand-muted hover:text-brand-dark">
+              <iconify-icon icon="lucide:eye" class="text-base"></iconify-icon>
+            </button>
+          </div>
+        </div>
+        <p data-register-error role="alert" class="hidden border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700 leading-relaxed"></p>
+        <button type="submit" class="w-full rounded-full bg-brand-dark py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors">
+          Buat Akun
+        </button>
+      </form>
+    `;
+    document.body.appendChild(dialog);
+    enableDialogLightDismiss(dialog);
+
+    const loginForm = dialog.querySelector('[data-auth-form]');
+    const regForm = dialog.querySelector('[data-register-form]');
+    const emailInput = dialog.querySelector('#auth-identity-input');
+    const passInput = dialog.querySelector('#auth-password-input');
+    const errEl = dialog.querySelector('[data-auth-error]');
+    const regNameInput = dialog.querySelector('#reg-name-input');
+    const regEmailInput = dialog.querySelector('#reg-email-input');
+    const regPassInput = dialog.querySelector('#reg-password-input');
+    const regErrEl = dialog.querySelector('[data-register-error]');
+    const noticeEl = dialog.querySelector('[data-auth-notice]');
+
+    const bindPasswordToggle = (btnSel, input) => {
+      const btn = dialog.querySelector(btnSel);
+      if (!btn || !input) return;
+      btn.addEventListener('click', () => {
+        const showing = input.type === 'text';
+        input.type = showing ? 'password' : 'text';
+        btn.setAttribute('aria-label', showing ? 'Tampilkan password' : 'Sembunyikan password');
+        btn.querySelector('iconify-icon')?.setAttribute('icon', showing ? 'lucide:eye' : 'lucide:eye-off');
+      });
+    };
+    bindPasswordToggle('[data-auth-toggle-pass]', passInput);
+    bindPasswordToggle('[data-reg-toggle-pass]', regPassInput);
+
+    dialog.querySelectorAll('[data-auth-tab]').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => switchAuthDialogTab(dialog, tabBtn.dataset.authTab));
+    });
+
+    [emailInput, passInput].forEach((input) => {
+      input.addEventListener('input', () => errEl.classList.add('hidden'));
+    });
+    [regNameInput, regEmailInput, regPassInput].forEach((input) => {
+      input.addEventListener('input', () => regErrEl.classList.add('hidden'));
+    });
+
+    loginForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const res = loginWithCredentials(emailInput.value, passInput.value);
+      if (!res.ok) {
+        errEl.textContent = res.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      errEl.classList.add('hidden');
+      noticeEl.classList.add('hidden');
+      passInput.value = '';
+      passInput.type = 'password';
+      dialog.close();
+      if (res.session.role === 'ADMIN') {
+        showToast('MASUK SEBAGAI ADMIN');
+        if (!isCurrentAdminPage()) {
+          window.location.href = routes.admin;
+        }
+      } else {
+        showToast(`SELAMAT DATANG, ${res.session.nama.toUpperCase()}`);
+        if (isCurrentAdminPage()) {
+          window.location.href = `${routes.home}?denied=admin`;
+        }
+      }
+    });
+
+    regForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const res = registerUserAccount({
+        nama: regNameInput.value,
+        email: regEmailInput.value,
+        password: regPassInput.value
+      });
+      if (!res.ok) {
+        regErrEl.textContent = res.message;
+        regErrEl.classList.remove('hidden');
+        return;
+      }
+      regErrEl.classList.add('hidden');
+      noticeEl.classList.add('hidden');
+      regNameInput.value = '';
+      regEmailInput.value = '';
+      regPassInput.value = '';
+      regPassInput.type = 'password';
+      dialog.close();
+      showToast('PENDAFTARAN BERHASIL');
+      if (isCurrentAdminPage()) {
+        window.location.href = `${routes.home}?denied=admin`;
+      }
+    });
+
+    return dialog;
+  }
+
+  function openRoleAuthDialog(noticeMessage = '', initialTab = 'login') {
+    closeCart(true);
+    closeWishlistDrawer(true);
+    const dialog = ensureRoleAuthDialog();
+    switchAuthDialogTab(dialog, initialTab);
+    const errEl = dialog.querySelector('[data-auth-error]');
+    const regErrEl = dialog.querySelector('[data-register-error]');
+    const noticeEl = dialog.querySelector('[data-auth-notice]');
+    if (errEl) errEl.classList.add('hidden');
+    if (regErrEl) regErrEl.classList.add('hidden');
+    if (noticeEl) {
+      if (noticeMessage) {
+        noticeEl.textContent = noticeMessage;
+        noticeEl.classList.remove('hidden');
+      } else {
+        noticeEl.textContent = '';
+        noticeEl.classList.add('hidden');
+      }
+    }
+    if (!dialog.open) dialog.showModal();
+  }
+
+  /* ---- Account Profile & Order Detail Modal ---- */
+  let activeProfileTab = 'profile';
+  let activeDetailOrderId = null;
+
+  function ensureAccountDialog() {
+    let dialog = document.getElementById('account-profile-dialog');
+    if (dialog) return dialog;
+
+    dialog = document.createElement('dialog');
+    dialog.id = 'account-profile-dialog';
+    dialog.setAttribute('closedby', 'any');
+    dialog.setAttribute('aria-labelledby', 'account-dialog-title');
+    dialog.className = 'w-[min(94vw,680px)] max-h-[90vh] overflow-y-auto p-0 border border-brand-dark bg-white text-brand-dark shadow-2xl';
+    dialog.innerHTML = `
+      <div class="sticky top-0 z-10 flex items-start justify-between border-b border-brand-border bg-white px-5 sm:px-6 py-4">
+        <div class="min-w-0">
+          <p class="text-[9px] font-extrabold uppercase tracking-[0.26em] text-brand-muted">Akun Pelanggan</p>
+          <h2 id="account-dialog-title" class="mt-0.5 font-display text-lg font-extrabold uppercase tracking-wider text-brand-dark break-words">Profil Saya</h2>
+        </div>
+        <form method="dialog" class="shrink-0">
+          <button type="submit" aria-label="Tutup profil akun" class="flex h-10 w-10 items-center justify-center border border-brand-border text-brand-dark hover:bg-neutral-100 transition-colors">
+            <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+          </button>
+        </form>
+      </div>
+
+      <div class="flex border-b border-brand-border px-5 sm:px-6 bg-white" role="tablist" aria-label="Menu akun pelanggan">
+        <button type="button" role="tab" data-account-tab="profile" aria-selected="true" class="flex-1 sm:flex-none sm:px-6 border-b-2 border-brand-dark py-3.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-dark transition-colors">
+          Data Diri
+        </button>
+        <button type="button" role="tab" data-account-tab="orders" aria-selected="false" class="flex-1 sm:flex-none sm:px-6 border-b-2 border-transparent py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-muted hover:text-brand-dark transition-colors">
+          Riwayat Pesanan
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6">
+        <form data-profile-form class="space-y-4" novalidate>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label for="profile-email-display" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-muted mb-1.5">Email Akun</label>
+              <input id="profile-email-display" type="email" readonly class="w-full border border-brand-border bg-brand-card px-4 py-3 text-sm text-brand-muted focus:outline-none">
+            </div>
+            <div>
+              <label for="profile-name-input" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark mb-1.5">Nama Lengkap</label>
+              <input id="profile-name-input" type="text" required class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            </div>
+            <div>
+              <label for="profile-phone-input" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark mb-1.5">No. HP</label>
+              <input id="profile-phone-input" type="tel" placeholder="08xxxxxxxxxx" class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="profile-address-input" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark mb-1.5">Alamat Pengiriman</label>
+              <textarea id="profile-address-input" rows="3" placeholder="Nama jalan, nomor rumah, kecamatan" class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none resize-y"></textarea>
+            </div>
+            <div>
+              <label for="profile-city-input" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark mb-1.5">Kota / Kabupaten</label>
+              <input id="profile-city-input" type="text" placeholder="Contoh: Surabaya" class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            </div>
+            <div>
+              <label for="profile-postal-input" class="block text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark mb-1.5">Kode Pos</label>
+              <input id="profile-postal-input" type="text" placeholder="60286" class="w-full border border-brand-border bg-white px-4 py-3 text-sm text-brand-dark focus:border-brand-dark focus:outline-none">
+            </div>
+          </div>
+          <p data-profile-msg role="status" class="hidden border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800"></p>
+          <p data-profile-err role="alert" class="hidden border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"></p>
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <button type="submit" class="rounded-full bg-brand-dark px-7 py-3 text-[11px] font-bold uppercase tracking-[0.18em] text-white hover:bg-neutral-800 transition-colors">
+              Simpan Profil
+            </button>
+            <button type="button" data-profile-logout class="rounded-full border border-brand-border px-6 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-dark hover:border-brand-dark transition-colors">
+              Logout
+            </button>
+          </div>
+        </form>
+
+        <div data-orders-panel class="hidden space-y-4">
+          <div data-orders-list class="space-y-3"></div>
+          <div data-order-detail class="hidden space-y-4"></div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(dialog);
+    enableDialogLightDismiss(dialog);
+
+    dialog.querySelectorAll('[data-account-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeDetailOrderId = null;
+        renderAccountDialog(btn.dataset.accountTab);
+      });
+    });
+
+    dialog.querySelector('[data-profile-form]').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const msgEl = dialog.querySelector('[data-profile-msg]');
+      const errEl = dialog.querySelector('[data-profile-err]');
+      msgEl.classList.add('hidden');
+      errEl.classList.add('hidden');
+      const res = updateCurrentUserProfile({
+        nama: dialog.querySelector('#profile-name-input').value,
+        noHp: dialog.querySelector('#profile-phone-input').value,
+        alamat: dialog.querySelector('#profile-address-input').value,
+        kota: dialog.querySelector('#profile-city-input').value,
+        kodePos: dialog.querySelector('#profile-postal-input').value
+      });
+      if (!res.ok) {
+        errEl.textContent = res.message;
+        errEl.classList.remove('hidden');
+        return;
+      }
+      msgEl.textContent = 'Data profil berhasil disimpan. Pesanan lama tetap menggunakan alamat saat checkout.';
+      msgEl.classList.remove('hidden');
+      showToast('PROFIL BERHASIL DISIMPAN');
+    });
+
+    dialog.querySelector('[data-profile-logout]').addEventListener('click', () => {
+      logoutSession();
+      dialog.close();
+      showToast('BERHASIL KELUAR');
+      if (isCurrentAdminPage()) window.location.href = routes.home;
+    });
+
+    return dialog;
+  }
+
+  function renderOrderDetailInto(container, order, onBack) {
+    container.replaceChildren();
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-brand-muted hover:text-brand-dark transition-colors';
+    const backIcon = document.createElement('iconify-icon');
+    backIcon.setAttribute('icon', 'lucide:arrow-left');
+    backIcon.className = 'text-sm';
+    backBtn.append(backIcon, document.createTextNode('Kembali ke Riwayat'));
+    backBtn.addEventListener('click', onBack);
+    container.appendChild(backBtn);
+
+    const statusMeta = makeStatusMeta(order.orderStatus);
+    const headerCard = document.createElement('div');
+    headerCard.className = 'border border-brand-border bg-brand-card/50 p-4 space-y-3';
+    const topRow = document.createElement('div');
+    topRow.className = 'flex flex-wrap items-start justify-between gap-2';
+    const left = document.createElement('div');
+    const idP = document.createElement('p');
+    idP.className = 'font-mono text-sm font-extrabold text-brand-dark break-all';
+    idP.textContent = order.idPesanan || order.id;
+    const dateP = document.createElement('p');
+    dateP.className = 'text-[11px] text-brand-muted mt-0.5';
+    dateP.textContent = formatOrderDate(order.tanggalPesan || order.createdAt);
+    left.append(idP, dateP);
+    const badge = document.createElement('span');
+    badge.className = `inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[9px] font-extrabold uppercase tracking-[0.14em] ${statusMeta.cls}`;
+    const dot = document.createElement('span');
+    dot.className = `h-1.5 w-1.5 rounded-full ${statusMeta.dot}`;
+    badge.append(dot, document.createTextNode(statusMeta.label));
+    topRow.append(left, badge);
+    headerCard.appendChild(topRow);
+
+    // 4-step status progress
+    const curIdx = ORDER_STATUSES.indexOf(order.orderStatus);
+    const track = document.createElement('div');
+    track.className = 'grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-brand-border';
+    ORDER_STATUSES.forEach((st, idx) => {
+      const done = idx <= curIdx;
+      const step = document.createElement('div');
+      step.className = done
+        ? 'rounded-lg border border-brand-dark bg-brand-dark px-2.5 py-2 text-center text-[9px] font-extrabold uppercase tracking-[0.12em] text-white'
+        : 'rounded-lg border border-brand-border bg-white px-2.5 py-2 text-center text-[9px] font-bold uppercase tracking-[0.12em] text-brand-muted';
+      step.textContent = makeStatusMeta(st).label;
+      track.appendChild(step);
+    });
+    headerCard.appendChild(track);
+
+    if (order.noResi) {
+      const resiRow = document.createElement('div');
+      resiRow.className = 'pt-2 border-t border-brand-border flex flex-wrap items-center justify-between gap-2 text-xs';
+      const rLabel = document.createElement('span');
+      rLabel.className = 'text-[10px] font-bold uppercase tracking-[0.14em] text-brand-muted';
+      rLabel.textContent = 'Nomor Resi';
+      const rVal = document.createElement('span');
+      rVal.className = 'font-mono font-extrabold text-brand-dark break-all';
+      rVal.textContent = order.noResi;
+      resiRow.append(rLabel, rVal);
+      headerCard.appendChild(resiRow);
+    }
+    container.appendChild(headerCard);
+
+    // Items snapshot
+    const itemsWrap = document.createElement('div');
+    itemsWrap.className = 'border border-brand-border divide-y divide-brand-border';
+    (order.items || []).forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'flex items-start justify-between gap-3 p-3.5 text-xs';
+      const info = document.createElement('div');
+      info.className = 'min-w-0 flex-1';
+      const n = document.createElement('p');
+      n.className = 'font-bold uppercase tracking-wide text-brand-dark break-words';
+      n.textContent = item.nama || item.name || 'Produk';
+      const v = document.createElement('p');
+      v.className = 'text-[10px] uppercase text-brand-muted mt-0.5';
+      const unitPrice = Number(item.hargaSatuan ?? item.price) || 0;
+      const qty = Number(item.qty ?? item.quantity) || 1;
+      v.textContent = [item.ukuran || item.size, item.warna || item.color, `${qty} × ${formatPrice(unitPrice)}`].filter(Boolean).join(' · ');
+      info.append(n, v);
+      const total = document.createElement('p');
+      total.className = 'font-bold text-brand-dark shrink-0 tabular-nums';
+      total.textContent = formatPrice(unitPrice * qty);
+      row.append(info, total);
+      itemsWrap.appendChild(row);
+    });
+    container.appendChild(itemsWrap);
+
+    // Shipping address snapshot & totals
+    const bottomGrid = document.createElement('div');
+    bottomGrid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+    const addrBox = document.createElement('div');
+    addrBox.className = 'border border-brand-border bg-brand-card/40 p-4 space-y-1 text-xs min-w-0';
+    const addrTitle = document.createElement('p');
+    addrTitle.className = 'text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted mb-1.5';
+    addrTitle.textContent = 'Alamat Pengiriman (Snapshot)';
+    const addrName = document.createElement('p');
+    addrName.className = 'font-bold text-brand-dark break-words';
+    addrName.textContent = order.namaPelanggan || order.shipping?.name || '-';
+    const addrPhone = document.createElement('p');
+    addrPhone.className = 'text-brand-muted';
+    addrPhone.textContent = order.shipping?.phone || '-';
+    const addrText = document.createElement('p');
+    addrText.className = 'text-brand-dark leading-relaxed break-words';
+    addrText.textContent = order.alamatPengiriman || order.shipping?.address || '-';
+    addrBox.append(addrTitle, addrName, addrPhone, addrText);
+
+    const totalBox = document.createElement('div');
+    totalBox.className = 'border border-brand-border bg-brand-card/40 p-4 space-y-2 text-xs';
+    const addRow = (lbl, val, strong = false) => {
+      const r = document.createElement('div');
+      r.className = strong ? 'flex justify-between gap-2 pt-2 border-t border-brand-border font-extrabold text-sm text-brand-dark' : 'flex justify-between gap-2 text-brand-muted';
+      const l = document.createElement('span');
+      l.textContent = lbl;
+      const v = document.createElement('span');
+      v.className = 'tabular-nums text-brand-dark shrink-0';
+      v.textContent = val;
+      r.append(l, v);
+      totalBox.appendChild(r);
+    };
+    const sub = Number(order.subtotal ?? order.totals?.subtotal ?? 0);
+    const disc = Number(order.totals?.discount ?? 0);
+    const ship = Number(order.ongkir ?? order.totals?.shipping ?? 0);
+    const grand = Number(order.totalHarga ?? order.totals?.total ?? 0);
+    addRow('Subtotal', formatPrice(sub));
+    if (disc > 0) addRow(order.totals?.discountLabel || 'Diskon', `−${formatPrice(disc)}`);
+    addRow('Ongkos Kirim', ship === 0 ? 'GRATIS' : formatPrice(ship));
+    addRow('Total', formatPrice(grand), true);
+
+    bottomGrid.append(addrBox, totalBox);
+    container.appendChild(bottomGrid);
+  }
+
+  function renderAccountDialog(tab = activeProfileTab) {
+    const dialog = document.getElementById('account-profile-dialog');
+    if (!dialog) return;
+    if (!isUser()) {
+      if (dialog.open) dialog.close();
+      return;
+    }
+
+    activeProfileTab = tab === 'orders' ? 'orders' : 'profile';
+    const titleEl = dialog.querySelector('#account-dialog-title');
+    const profileForm = dialog.querySelector('[data-profile-form]');
+    const ordersPanel = dialog.querySelector('[data-orders-panel]');
+    const listWrap = dialog.querySelector('[data-orders-list]');
+    const detailWrap = dialog.querySelector('[data-order-detail]');
+
+    dialog.querySelectorAll('[data-account-tab]').forEach((btn) => {
+      const selected = btn.dataset.accountTab === activeProfileTab;
+      btn.setAttribute('aria-selected', String(selected));
+      btn.className = selected
+        ? 'flex-1 sm:flex-none sm:px-6 border-b-2 border-brand-dark py-3.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-brand-dark transition-colors'
+        : 'flex-1 sm:flex-none sm:px-6 border-b-2 border-transparent py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-muted hover:text-brand-dark transition-colors';
+    });
+
+    const isOrders = activeProfileTab === 'orders';
+    profileForm.classList.toggle('hidden', isOrders);
+    ordersPanel.classList.toggle('hidden', !isOrders);
+    titleEl.textContent = isOrders ? (activeDetailOrderId ? 'Detail Pesanan' : 'Pesanan Saya') : 'Profil Saya';
+
+    if (!isOrders) {
+      const profile = getCurrentUserProfile();
+      if (profile) {
+        dialog.querySelector('#profile-email-display').value = profile.email;
+        dialog.querySelector('#profile-name-input').value = profile.nama;
+        dialog.querySelector('#profile-phone-input').value = profile.noHp;
+        dialog.querySelector('#profile-address-input').value = profile.alamat;
+        dialog.querySelector('#profile-city-input').value = profile.kota;
+        dialog.querySelector('#profile-postal-input').value = profile.kodePos;
+      }
+      dialog.querySelector('[data-profile-msg]').classList.add('hidden');
+      dialog.querySelector('[data-profile-err]').classList.add('hidden');
+      return;
+    }
+
+    const orders = getUserOrders();
+    if (activeDetailOrderId) {
+      const found = orders.find((o) => o.id === activeDetailOrderId);
+      if (found) {
+        listWrap.classList.add('hidden');
+        detailWrap.classList.remove('hidden');
+        renderOrderDetailInto(detailWrap, found, () => {
+          activeDetailOrderId = null;
+          renderAccountDialog('orders');
+        });
+        return;
+      }
+      activeDetailOrderId = null;
+    }
+
+    detailWrap.classList.add('hidden');
+    listWrap.classList.remove('hidden');
+    listWrap.replaceChildren();
+
+    if (!orders.length) {
+      const empty = document.createElement('div');
+      empty.className = 'border border-brand-border bg-brand-card/40 px-5 py-12 text-center';
+      const msg = document.createElement('p');
+      msg.className = 'text-xs font-bold uppercase tracking-widest text-brand-dark mb-2';
+      msg.textContent = 'Belum Ada Pesanan';
+      const sub = document.createElement('p');
+      sub.className = 'text-xs text-brand-muted mb-6';
+      sub.textContent = 'Jelajahi koleksi kami dan buat pesanan pertama Anda.';
+      const cta = document.createElement('a');
+      cta.href = routes.katalog;
+      cta.className = 'inline-flex rounded-full bg-brand-dark px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white hover:bg-neutral-800 transition-colors';
+      cta.textContent = 'Lihat Katalog';
+      empty.append(msg, sub, cta);
+      listWrap.appendChild(empty);
+      return;
+    }
+
+    orders.forEach((order) => {
+      const meta = makeStatusMeta(order.orderStatus);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'w-full text-left border border-brand-border bg-white p-4 hover:border-brand-dark transition-colors space-y-2.5';
+
+      const head = document.createElement('div');
+      head.className = 'flex flex-wrap items-start justify-between gap-2';
+      const headLeft = document.createElement('div');
+      headLeft.className = 'min-w-0';
+      const idEl = document.createElement('p');
+      idEl.className = 'font-mono text-xs font-extrabold text-brand-dark break-all';
+      idEl.textContent = order.idPesanan || order.id;
+      const dateEl = document.createElement('p');
+      dateEl.className = 'text-[10px] text-brand-muted mt-0.5';
+      dateEl.textContent = formatOrderDate(order.tanggalPesan || order.createdAt);
+      headLeft.append(idEl, dateEl);
+
+      const badge = document.createElement('span');
+      badge.className = `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.12em] ${meta.cls}`;
+      const dot = document.createElement('span');
+      dot.className = `h-1.5 w-1.5 rounded-full ${meta.dot}`;
+      badge.append(dot, document.createTextNode(meta.label));
+      head.append(headLeft, badge);
+
+      const summary = document.createElement('p');
+      summary.className = 'text-xs text-brand-muted leading-snug break-words';
+      const firstItem = order.items?.[0];
+      const extraCount = Math.max(0, (order.items?.length || 0) - 1);
+      summary.textContent = firstItem
+        ? `${firstItem.nama || firstItem.name} × ${firstItem.qty || firstItem.quantity}${extraCount > 0 ? ` + ${extraCount} item lainnya` : ''}`
+        : '-';
+
+      const foot = document.createElement('div');
+      foot.className = 'flex items-center justify-between gap-2 pt-2 border-t border-brand-border';
+      const tot = document.createElement('span');
+      tot.className = 'font-display text-sm font-extrabold text-brand-dark tabular-nums';
+      tot.textContent = formatPrice(order.totalHarga ?? order.totals?.total ?? 0);
+      const hint = document.createElement('span');
+      hint.className = 'text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark underline underline-offset-4';
+      hint.textContent = 'Lihat Detail';
+      foot.append(tot, hint);
+
+      card.append(head, summary, foot);
+      card.addEventListener('click', () => {
+        activeDetailOrderId = order.id;
+        renderAccountDialog('orders');
+      });
+      listWrap.appendChild(card);
+    });
+  }
+
+  function openAccountDialog(tab = 'profile', orderId = null) {
+    if (!isUser()) {
+      openRoleAuthDialog('Silakan login sebagai User untuk melihat profil dan pesanan Anda.', 'login');
+      return;
+    }
+    closeCart(true);
+    closeWishlistDrawer(true);
+    const dialog = ensureAccountDialog();
+    activeDetailOrderId = orderId || null;
+    renderAccountDialog(tab);
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function openOrderDetailModal(orderId) {
+    openAccountDialog('orders', orderId);
+  }
+
+  function closeAllAccountMenus() {
+    document.querySelectorAll('.nav-account-menu').forEach((menu) => menu.classList.remove('is-open'));
+    document.querySelectorAll('#nav-account-btn').forEach((btn) => btn.setAttribute('aria-expanded', 'false'));
+  }
+
+  function syncRoleUI() {
+    const session = getAuthSession();
+    const role = session?.role || 'GUEST';
+
+    document.querySelectorAll('header').forEach((header) => {
+      const nav = header.querySelector(':scope > div > nav');
+      const existingAdminLink = nav?.querySelector('#nav-admin-link');
+      if (existingAdminLink) existingAdminLink.remove();
+
+      const actions = header.firstElementChild?.lastElementChild;
+      if (actions) {
+        actions.querySelector('#auth-role-btn')?.remove();
+        actions.querySelector('#nav-account-wrap')?.remove();
+        actions.querySelector('#nav-admin-quick')?.remove();
+        actions.querySelector('#nav-logout-btn')?.remove();
+
+        const wishlistBtn = actions.querySelector('#wishlist-btn');
+        const insertBeforeTarget = wishlistBtn || null;
+        const insertNode = (node) => {
+          if (insertBeforeTarget) actions.insertBefore(node, insertBeforeTarget);
+          else actions.prepend(node);
+        };
+
+        if (role === 'GUEST') {
+          const loginBtn = document.createElement('button');
+          loginBtn.type = 'button';
+          loginBtn.id = 'auth-role-btn';
+          loginBtn.setAttribute('aria-label', 'Login atau daftar akun');
+          loginBtn.className = 'flex items-center justify-center gap-2 px-3 sm:px-5 text-brand-dark text-[10px] font-bold uppercase tracking-[0.14em] hover:bg-neutral-50 transition-colors whitespace-nowrap';
+          const icon = document.createElement('iconify-icon');
+          icon.setAttribute('icon', 'lucide:user');
+          icon.className = 'text-[16px] shrink-0';
+          const span = document.createElement('span');
+          span.className = 'hidden sm:inline';
+          span.textContent = 'LOGIN';
+          loginBtn.append(icon, span);
+          loginBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            openRoleAuthDialog('', 'login');
+          });
+          insertNode(loginBtn);
+        } else if (role === 'USER') {
+          const wrap = document.createElement('div');
+          wrap.id = 'nav-account-wrap';
+          wrap.className = 'relative flex items-stretch';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'nav-account-btn';
+          btn.setAttribute('aria-haspopup', 'menu');
+          btn.setAttribute('aria-expanded', 'false');
+          btn.setAttribute('aria-label', 'Menu akun saya');
+          btn.className = 'flex items-center justify-center gap-2 px-3 sm:px-5 bg-neutral-100 text-brand-dark text-[10px] font-extrabold uppercase tracking-[0.12em] hover:bg-neutral-200 transition-colors whitespace-nowrap';
+          const icon = document.createElement('iconify-icon');
+          icon.setAttribute('icon', 'lucide:user-check');
+          icon.className = 'text-[16px] shrink-0';
+          const label = document.createElement('span');
+          label.className = 'hidden sm:inline max-w-[110px] truncate';
+          label.textContent = session.nama.split(' ')[0] || 'AKUN';
+          const chev = document.createElement('iconify-icon');
+          chev.setAttribute('icon', 'lucide:chevron-down');
+          chev.className = 'hidden sm:inline text-xs text-brand-muted';
+          btn.append(icon, label, chev);
+
+          const menu = document.createElement('div');
+          menu.className = 'nav-menu nav-account-menu absolute right-0 top-[68px] w-52 bg-white border border-brand-border shadow-md py-1.5 z-50';
+          menu.setAttribute('role', 'menu');
+
+          const addMenuItem = (text, iconName, onClick) => {
+            const item = document.createElement('button');
+            item.type = 'button';
+            item.setAttribute('role', 'menuitem');
+            item.className = 'flex w-full items-center gap-2.5 px-5 py-3 text-left text-[11px] font-bold uppercase tracking-[0.1em] text-brand-dark hover:bg-neutral-50 transition-colors';
+            const ic = document.createElement('iconify-icon');
+            ic.setAttribute('icon', iconName);
+            ic.className = 'text-sm text-brand-muted shrink-0';
+            item.append(ic, document.createTextNode(text));
+            item.addEventListener('click', () => {
+              closeAllAccountMenus();
+              onClick();
+            });
+            menu.appendChild(item);
+          };
+
+          addMenuItem('Profil Saya', 'lucide:user', () => openAccountDialog('profile'));
+          addMenuItem('Pesanan Saya', 'lucide:package', () => openAccountDialog('orders'));
+          const divider = document.createElement('div');
+          divider.className = 'my-1 border-t border-brand-border';
+          menu.appendChild(divider);
+          addMenuItem('Logout', 'lucide:log-out', () => {
+            logoutSession();
+            showToast('BERHASIL KELUAR');
+          });
+
+          btn.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            const isOpen = menu.classList.contains('is-open');
+            closeAllAccountMenus();
+            if (!isOpen) {
+              menu.classList.add('is-open');
+              btn.setAttribute('aria-expanded', 'true');
+            }
+          });
+
+          wrap.append(btn, menu);
+          insertNode(wrap);
+        } else if (role === 'ADMIN') {
+          const adminLink = document.createElement('a');
+          adminLink.id = 'nav-admin-quick';
+          adminLink.href = routes.admin;
+          adminLink.setAttribute('aria-label', 'Dashboard Admin');
+          adminLink.className = isCurrentAdminPage()
+            ? 'flex items-center justify-center gap-2 px-3 sm:px-5 bg-neutral-200 text-brand-dark text-[10px] font-extrabold uppercase tracking-[0.12em] transition-colors whitespace-nowrap'
+            : 'flex items-center justify-center gap-2 px-3 sm:px-5 bg-neutral-100 text-brand-dark text-[10px] font-extrabold uppercase tracking-[0.12em] hover:bg-neutral-200 transition-colors whitespace-nowrap';
+          const dashIcon = document.createElement('iconify-icon');
+          dashIcon.setAttribute('icon', 'lucide:layout-dashboard');
+          dashIcon.className = 'text-[16px] shrink-0';
+          const dashLabel = document.createElement('span');
+          dashLabel.className = 'hidden sm:inline';
+          dashLabel.textContent = 'Dashboard Admin';
+          adminLink.append(dashIcon, dashLabel);
+
+          const logoutBtn = document.createElement('button');
+          logoutBtn.type = 'button';
+          logoutBtn.id = 'nav-logout-btn';
+          logoutBtn.setAttribute('aria-label', 'Logout Admin');
+          logoutBtn.className = 'flex items-center justify-center gap-1.5 px-3 sm:px-4 text-brand-dark text-[10px] font-bold uppercase tracking-[0.12em] hover:bg-neutral-50 transition-colors whitespace-nowrap';
+          const outIcon = document.createElement('iconify-icon');
+          outIcon.setAttribute('icon', 'lucide:log-out');
+          outIcon.className = 'text-[15px] shrink-0';
+          const outLabel = document.createElement('span');
+          outLabel.className = 'hidden lg:inline';
+          outLabel.textContent = 'Logout';
+          logoutBtn.append(outIcon, outLabel);
+          logoutBtn.addEventListener('click', (event) => {
+            event.preventDefault();
+            logoutSession();
+            showToast('KELUAR DARI SESI ADMIN');
+            if (isCurrentAdminPage()) window.location.href = routes.home;
+          });
+
+          insertNode(adminLink);
+          insertNode(logoutBtn);
+        }
+      }
+
+      const mobilePanel = header.querySelector('.mobile-nav-panel');
+      if (mobilePanel) {
+        mobilePanel.querySelectorAll('[data-mobile-auth-item]').forEach((el) => el.remove());
+
+        const closeMobile = () => {
+          mobilePanel.classList.remove('is-open');
+          mobilePanel.setAttribute('aria-hidden', 'true');
+          header.querySelector('[data-mobile-nav-toggle]')?.setAttribute('aria-expanded', 'false');
+        };
+
+        const addMobileBtn = (label, onClick, isAccent = false) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.mobileAuthItem = 'true';
+          btn.className = isAccent
+            ? 'flex w-full items-center justify-between border-b border-brand-border bg-brand-card px-6 py-4 text-left text-[11px] font-extrabold uppercase tracking-[0.08em] text-brand-dark hover:bg-neutral-200 transition-colors'
+            : 'flex w-full items-center justify-between border-b border-brand-border bg-brand-card/50 px-6 py-4 text-left text-[11px] font-bold uppercase tracking-[0.08em] text-brand-dark hover:bg-neutral-100 transition-colors';
+          const t = document.createElement('span');
+          t.textContent = label;
+          const arrow = document.createElement('iconify-icon');
+          arrow.setAttribute('icon', 'lucide:chevron-right');
+          arrow.className = 'text-sm text-brand-muted';
+          btn.append(t, arrow);
+          btn.addEventListener('click', () => {
+            closeMobile();
+            onClick();
+          });
+          mobilePanel.appendChild(btn);
+        };
+
+        if (role === 'GUEST') {
+          addMobileBtn('LOGIN', () => openRoleAuthDialog('', 'login'), true);
+        } else if (role === 'USER') {
+          addMobileBtn('Profil Saya', () => openAccountDialog('profile'), true);
+          addMobileBtn('Pesanan Saya', () => openAccountDialog('orders'));
+          addMobileBtn('Logout', () => {
+            logoutSession();
+            showToast('BERHASIL KELUAR');
+          });
+        } else if (role === 'ADMIN') {
+          const link = document.createElement('a');
+          link.href = routes.admin;
+          link.dataset.mobileAuthItem = 'true';
+          link.textContent = 'Dashboard Admin';
+          link.className = 'block border-b border-brand-border bg-brand-card px-6 py-4 text-[11px] font-extrabold uppercase tracking-[0.08em] text-brand-dark hover:bg-neutral-200 transition-colors';
+          mobilePanel.appendChild(link);
+          addMobileBtn('Logout', () => {
+            logoutSession();
+            showToast('KELUAR DARI SESI ADMIN');
+            if (isCurrentAdminPage()) window.location.href = routes.home;
+          });
+        }
+      }
+    });
+
+    const accountDialog = document.getElementById('account-profile-dialog');
+    if (accountDialog?.open) {
+      renderAccountDialog(activeProfileTab);
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest?.('#nav-account-wrap')) {
+      closeAllAccountMenus();
+    }
+  });
+
   /* ---- Mobile Navigation ---- */
   function setupMobileNavigation() {
     document.querySelectorAll('header').forEach((header) => {
@@ -1576,31 +3286,89 @@
       });
     });
 
-    // Safe cross-tab cart & wishlist sync
+    if (new URLSearchParams(window.location.search).get('denied') === 'admin') {
+      setTimeout(() => showToast('AKSES DITOLAK — HANYA ADMIN YANG DAPAT MASUK DASHBOARD ADMIN'), 150);
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('denied');
+        window.history.replaceState({}, '', cleanUrl.toString());
+      } catch { /* noop */ }
+    }
+
+    // Safe cross-tab cart, wishlist, auth & orders sync
     window.addEventListener('storage', (event) => {
-      if (event.key === CART_ITEMS_KEY) {
+      if (event.key && event.key.startsWith(CART_ITEMS_KEY)) {
         syncCartCount();
         window.dispatchEvent(new CustomEvent('nevermind:cart-change', { detail: { items: getCartItems() } }));
       }
       if (event.key === WISHLIST_ITEMS_KEY) {
         syncWishlistUI();
       }
+      if (event.key === AUTH_KEY || event.key === USERS_KEY) {
+        syncCartCount();
+        syncRoleUI();
+        window.dispatchEvent(new CustomEvent('nevermind:auth-change', { detail: { session: getAuthSession() } }));
+      }
+      if (event.key === ORDERS_KEY) {
+        const accountDialog = document.getElementById('account-profile-dialog');
+        if (accountDialog?.open && activeProfileTab === 'orders') {
+          renderAccountDialog('orders');
+        }
+        window.dispatchEvent(new CustomEvent('nevermind:orders-change'));
+      }
     });
   }
 
-  // Expose shared store helpers for payment page & inline scripts
+  window.addEventListener('nevermind:orders-change', () => {
+    const accountDialog = document.getElementById('account-profile-dialog');
+    if (accountDialog?.open && activeProfileTab === 'orders') {
+      renderAccountDialog('orders');
+    }
+  });
+
+  // Expose shared store helpers for payment page, admin panel & inline scripts
   window.NevermindStore = {
     routes,
     productDetails,
     FREE_SHIPPING_THRESHOLD,
+    ORDER_STATUSES,
     formatPrice,
+    getStockMap,
+    getProductStockMap,
+    getMaxStock,
+    deductStock,
     getCartItems,
     setCartItems,
     getCartCount,
     getCartSubtotal,
     getWishlistItems,
+    getUsers,
+    getCurrentUserProfile,
+    updateCurrentUserProfile,
     getOrders,
+    getUserOrders,
+    getOrderByIdForCurrentUser,
     saveOrder,
+    updateOrderPaymentStatus,
+    getAllAdminOrders,
+    canAdvanceOrderStatus,
+    updateOrderStatus,
+    normalizeOrderStatus,
+    getAuthSession,
+    isLoggedIn,
+    isUser,
+    isAdmin,
+    requireUserForCart,
+    requireLoginForCart,
+    loginWithCredentials,
+    registerUserAccount,
+    loginAsUser,
+    loginAsAdmin,
+    logoutSession,
+    openRoleAuthDialog,
+    openAccountDialog,
+    openOrderDetailModal,
+    syncRoleUI,
     syncCartCount,
     showToast,
     enableDialogLightDismiss,
@@ -1616,6 +3384,7 @@
   setupMobileNavigation();
   setupSearch();
   setupHeaderActions();
+  syncRoleUI();
   setupGlobalKeyboardAndScroll();
   setupLookbookRail();
   setupCatalogControls();

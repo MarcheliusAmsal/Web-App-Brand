@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Admin — NEVERMIND</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.7/iconify-icon.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Syne:wght@700;800&amp;display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            display: ['"Syne"', '"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              dark: '#1C1C1E',
+              gray: '#E4E5E7',
+              card: '#F2F2F4',
+              muted: '#6E6E73',
+              border: '#E5E5EA',
+              surface: '#E3E4E6'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    body { background-color: #F7F7F8; font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased; }
+    .scroll-progress-bar { transform-origin: left; transition: transform 0.1s linear; }
+    .admin-card {
+      background-color: #FFFFFF;
+      border: 1px solid #E5E5EA;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(28, 28, 30, 0.03);
+    }
+    .admin-card-interactive {
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+    .admin-card-interactive:hover {
+      border-color: #C7C7CC;
+      box-shadow: 0 4px 12px rgba(28, 28, 30, 0.04);
+    }
+  </style>
+</head>
+<body data-page="admin">
+  <div class="min-h-screen flex flex-col bg-[#F7F7F8] text-brand-dark">
+    <!-- STICKY HEADER -->
+    <header class="sticky top-0 z-50 bg-white border-b border-brand-border">
+      <div class="flex items-stretch justify-between h-[68px]">
+        <div class="flex items-center px-5 sm:px-10 border-r border-brand-border shrink-0">
+          <a href="02-nevermind-fungsional-arsitektural.html" id="nav-logo-link" class="font-display font-extrabold text-base sm:text-xl tracking-[0.18em] text-brand-dark uppercase whitespace-nowrap">
+            NEVERMIND
+          </a>
+        </div>
+
+        <nav class="hidden lg:flex items-center divide-x divide-brand-border flex-1">
+          <a href="01-katalog-koleksi-nevermind.html" id="nav-katalog-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors">
+            PRODUCT
+          </a>
+          <a href="05-tentang-kami-nevermind.html" id="nav-tentang-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors">
+            ABOUT
+          </a>
+          <a href="04-hubungi-kami-nevermind-wear.html" id="nav-kontak-link" class="h-full flex items-center px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors">
+            CONTACT
+          </a>
+          <div class="relative group h-full flex items-center">
+            <button type="button" class="h-full flex items-center gap-1.5 px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors">
+              <span>FAQ</span>
+              <iconify-icon icon="lucide:chevron-down" class="w-3 h-3 text-brand-muted transition-transform group-hover:rotate-180"></iconify-icon>
+            </button>
+            <div class="hidden group-hover:block absolute top-[68px] left-0 w-56 bg-white border border-brand-border shadow-sm py-2 z-50">
+              <a href="04-hubungi-kami-nevermind-wear.html#faq" id="sub-size-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">BAGAIMANA MEMILIH UKURAN?</a>
+              <a href="04-hubungi-kami-nevermind-wear.html#faq" id="sub-shipping-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">BERAPA LAMA PENGIRIMAN?</a>
+              <a href="04-hubungi-kami-nevermind-wear.html#faq" id="sub-care-link" class="block px-6 py-3 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">BAGAIMANA CARA RETUR?</a>
+            </div>
+          </div>
+        </nav>
+
+        <div class="flex items-stretch divide-x divide-brand-border shrink-0">
+          <div class="hidden xl:flex items-center px-6">
+            <iconify-icon icon="lucide:search" class="w-4 h-4 text-brand-muted mr-2.5"></iconify-icon>
+            <input type="search" placeholder="Cari produk..." class="w-36 text-xs bg-transparent text-brand-dark placeholder-brand-muted focus:outline-none">
+          </div>
+          <button type="button" id="wishlist-btn" aria-label="Wishlist" class="flex items-center justify-center w-[56px] sm:w-[68px] hover:bg-neutral-50 transition-colors">
+            <iconify-icon icon="lucide:heart" class="text-[18px] text-brand-dark"></iconify-icon>
+          </button>
+          <button type="button" id="cart-toggle-btn" aria-label="Keranjang belanja" class="relative flex items-center justify-center w-[60px] sm:w-[72px] bg-brand-dark text-white hover:bg-neutral-800 transition-colors">
+            <iconify-icon icon="lucide:shopping-bag" class="text-[18px]"></iconify-icon>
+            <span id="cart-count" class="absolute top-3.5 right-3.5 w-4 h-4 rounded-full bg-white text-brand-dark text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+        </div>
+      </div>
+      <div id="scroll-progress" class="scroll-progress-bar absolute bottom-0 left-0 w-full h-[2px] bg-brand-dark scale-x-0"></div>
+    </header>
+
+    <main class="flex-1">
+      <!-- PROTECTED GATE (shown to Guest / User role; zero order data rendered) -->
+      <section id="admin-access-denied" class="px-4 sm:px-8 md:px-14 py-14 sm:py-24">
+        <div class="admin-card max-w-lg mx-auto p-6 sm:p-10 text-center">
+          <div class="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-xl border border-brand-border bg-brand-card">
+            <iconify-icon icon="lucide:shield-alert" class="text-2xl text-brand-dark"></iconify-icon>
+          </div>
+          <p class="text-[10px] font-extrabold uppercase tracking-[0.28em] text-brand-muted mb-2.5">Proteksi Akses</p>
+          <h1 class="font-display font-extrabold text-2xl sm:text-3xl uppercase tracking-tight leading-tight text-brand-dark mb-3 break-words">
+            Akses Khusus Admin
+          </h1>
+          <p id="denied-role-text" class="text-xs sm:text-sm text-brand-muted leading-relaxed mb-5">
+            Halaman Dashboard Admin hanya dapat diakses oleh akun dengan role Admin. Silakan masuk sebagai Admin untuk mengelola pesanan pelanggan.
+          </p>
+          <div class="mb-7 inline-flex items-center gap-2 rounded-full border border-brand-border bg-brand-card/70 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-muted">
+            <iconify-icon icon="lucide:clock" class="text-xs text-brand-dark shrink-0"></iconify-icon>
+            <span id="denied-redirect-note">Mengarahkan ke beranda dalam <span id="denied-countdown" class="text-brand-dark">3</span> detik...</span>
+          </div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
+            <button type="button" id="denied-admin-login-btn" class="w-full sm:w-auto rounded-full bg-brand-dark px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.16em] text-white hover:bg-neutral-800 transition-colors">
+              Login sebagai Admin
+            </button>
+            <a href="02-nevermind-fungsional-arsitektural.html" class="w-full sm:w-auto rounded-full border border-brand-border bg-white px-7 py-3.5 text-[11px] font-bold uppercase tracking-[0.14em] text-brand-dark hover:border-brand-dark transition-colors">
+              Kembali ke Beranda
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADMIN DASHBOARD (only shown & populated when role === 'admin') -->
+      <div id="admin-dashboard-content" class="hidden">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-12 py-6 sm:py-10 space-y-6 sm:space-y-8">
+          <!-- Header Card -->
+          <section class="admin-card p-5 sm:p-8">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2.5 mb-3">
+                  <span class="text-[10px] font-extrabold uppercase tracking-[0.24em] text-brand-muted">Ringkasan Operasional</span>
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-card border border-brand-border px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-brand-dark">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+                    Sesi Aktif
+                  </span>
+                </div>
+                <h1 class="font-display font-extrabold text-2xl sm:text-4xl uppercase tracking-tight leading-[1.05] text-brand-dark break-words">
+                  Dashboard Admin
+                </h1>
+                <p class="mt-2.5 text-xs sm:text-sm text-brand-muted leading-relaxed max-w-2xl">
+                  Pantau dan proses seluruh pesanan pelanggan yang terhubung dengan halaman Pembayaran. Perubahan status tersimpan otomatis.
+                </p>
+              </div>
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+                <a href="01-katalog-koleksi-nevermind.html" class="inline-flex items-center justify-center gap-2 rounded-full border border-brand-border bg-white px-5 py-3 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-dark hover:border-brand-dark transition-colors whitespace-nowrap">
+                  <iconify-icon icon="lucide:external-link" class="text-sm"></iconify-icon>
+                  Lihat Katalog
+                </a>
+                <button type="button" id="admin-logout-btn" class="inline-flex items-center justify-center gap-2 rounded-full bg-brand-dark px-6 py-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white hover:bg-neutral-800 transition-colors whitespace-nowrap">
+                  <iconify-icon icon="lucide:log-out" class="text-sm"></iconify-icon>
+                  Keluar
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Summary KPI Cards Grid -->
+          <section aria-label="Ringkasan statistik pesanan" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+            <article class="admin-card admin-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-muted leading-snug">Total Pesanan</p>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-brand-border bg-brand-card text-brand-dark">
+                  <iconify-icon icon="lucide:shopping-bag" class="text-base"></iconify-icon>
+                </span>
+              </div>
+              <div>
+                <p id="kpi-total-orders" class="font-display font-extrabold text-3xl leading-none text-brand-dark tabular-nums">0</p>
+                <p id="kpi-total-breakdown" class="mt-2 text-[11px] font-medium text-brand-muted leading-snug">0 checkout · 0 contoh</p>
+              </div>
+            </article>
+
+            <article class="admin-card admin-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-muted leading-snug">Menunggu</p>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-amber-200 bg-amber-50 text-amber-700">
+                  <iconify-icon icon="lucide:clock" class="text-base"></iconify-icon>
+                </span>
+              </div>
+              <div>
+                <p id="kpi-pending-orders" class="font-display font-extrabold text-3xl leading-none text-amber-700 tabular-nums">0</p>
+                <p class="mt-2 text-[11px] font-medium text-brand-muted leading-snug">Perlu diproses segera</p>
+              </div>
+            </article>
+
+            <article class="admin-card admin-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-muted leading-snug">Diproses</p>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-brand-border bg-brand-card text-brand-dark">
+                  <iconify-icon icon="lucide:package" class="text-base"></iconify-icon>
+                </span>
+              </div>
+              <div>
+                <p id="kpi-processing-orders" class="font-display font-extrabold text-3xl leading-none text-brand-dark tabular-nums">0</p>
+                <p id="kpi-done-sub" class="mt-2 text-[11px] font-medium text-brand-muted leading-snug">0 selesai</p>
+              </div>
+            </article>
+
+            <article class="admin-card admin-card-interactive p-5 sm:p-6 flex flex-col justify-between gap-4">
+              <div class="flex items-start justify-between gap-3">
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-muted leading-snug">Total Nilai Pesanan</p>
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                  <iconify-icon icon="lucide:wallet" class="text-base"></iconify-icon>
+                </span>
+              </div>
+              <div class="min-w-0">
+                <p id="kpi-total-revenue" class="font-display font-extrabold text-xl sm:text-2xl leading-tight text-brand-dark tabular-nums break-words">Rp 0</p>
+                <p id="kpi-paid-sub" class="mt-2 text-[11px] font-medium text-brand-muted leading-snug">0 pesanan lunas</p>
+              </div>
+            </article>
+          </section>
+
+          <!-- Filter & Search Card -->
+          <section class="admin-card p-4 sm:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter status pesanan">
+                <button type="button" data-status-filter="ALL" aria-pressed="true" class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-brand-dark text-white border border-brand-dark transition-colors">
+                  <span>Semua</span>
+                  <span data-filter-count="ALL" class="opacity-75 tabular-nums">0</span>
+                </button>
+                <button type="button" data-status-filter="MENUNGGU" aria-pressed="false" class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-white text-brand-dark border border-brand-border hover:border-brand-dark transition-colors">
+                  <span>Menunggu</span>
+                  <span data-filter-count="MENUNGGU" class="text-brand-muted tabular-nums">0</span>
+                </button>
+                <button type="button" data-status-filter="DIPROSES" aria-pressed="false" class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-white text-brand-dark border border-brand-border hover:border-brand-dark transition-colors">
+                  <span>Diproses</span>
+                  <span data-filter-count="DIPROSES" class="text-brand-muted tabular-nums">0</span>
+                </button>
+                <button type="button" data-status-filter="DIKIRIM" aria-pressed="false" class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-white text-brand-dark border border-brand-border hover:border-brand-dark transition-colors">
+                  <span>Dikirim</span>
+                  <span data-filter-count="DIKIRIM" class="text-brand-muted tabular-nums">0</span>
+                </button>
+                <button type="button" data-status-filter="SELESAI" aria-pressed="false" class="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-white text-brand-dark border border-brand-border hover:border-brand-dark transition-colors">
+                  <span>Selesai</span>
+                  <span data-filter-count="SELESAI" class="text-brand-muted tabular-nums">0</span>
+                </button>
+              </div>
+
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+                <label class="sr-only" for="admin-source-filter">Filter sumber pesanan</label>
+                <select id="admin-source-filter" class="rounded-lg border border-brand-border bg-white px-3.5 py-2.5 text-[11px] font-semibold text-brand-dark focus:border-brand-dark focus:outline-none">
+                  <option value="ALL">Semua Sumber</option>
+                  <option value="checkout">Checkout Langsung</option>
+                  <option value="demo">Data Contoh</option>
+                </select>
+
+                <div class="flex items-center rounded-lg border border-brand-border bg-white px-3.5 py-2 focus-within:border-brand-dark transition-colors flex-1 lg:flex-none">
+                  <iconify-icon icon="lucide:search" class="text-sm text-brand-muted mr-2 shrink-0"></iconify-icon>
+                  <label class="sr-only" for="admin-search-input">Cari pesanan</label>
+                  <input id="admin-search-input" type="search" placeholder="Cari ID, pelanggan, produk..." class="w-full lg:w-56 min-w-0 text-xs bg-transparent text-brand-dark placeholder-brand-muted focus:outline-none">
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Orders Container Card -->
+          <section class="admin-card overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 sm:px-6 py-4 border-b border-brand-border bg-white">
+              <div class="flex items-center gap-2.5">
+                <h2 class="text-xs font-extrabold uppercase tracking-[0.18em] text-brand-dark">Daftar Pesanan</h2>
+                <span class="rounded-full bg-brand-card border border-brand-border px-2.5 py-0.5 text-[10px] font-bold text-brand-dark tabular-nums">
+                  <span id="admin-visible-count">0</span>
+                </span>
+              </div>
+              <p class="text-[11px] text-brand-muted leading-snug">
+                Pesanan baru dari halaman Pembayaran tampil di urutan teratas.
+              </p>
+            </div>
+
+            <!-- Empty State -->
+            <div id="admin-empty-state" class="hidden px-6 py-16 text-center">
+              <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-brand-border bg-brand-card">
+                <iconify-icon icon="lucide:package-search" class="text-2xl text-brand-muted"></iconify-icon>
+              </div>
+              <p class="text-xs font-bold uppercase tracking-[0.16em] text-brand-dark mb-1">Tidak ada pesanan yang cocok</p>
+              <p class="text-xs text-brand-muted mb-6">Coba ubah filter status, sumber data, atau kata kunci pencarian.</p>
+              <button type="button" id="admin-reset-filters-btn" class="rounded-full bg-brand-dark px-6 py-2.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white hover:bg-neutral-800 transition-colors">
+                Reset Filter
+              </button>
+            </div>
+
+            <!-- Desktop Table -->
+            <div id="admin-table-wrap" class="hidden lg:block overflow-x-auto">
+              <table class="w-full border-collapse text-left">
+                <thead>
+                  <tr class="border-b border-brand-border bg-[#FAFAFB] text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-muted">
+                    <th class="px-6 py-3.5">Pesanan</th>
+                    <th class="px-5 py-3.5">Pelanggan</th>
+                    <th class="px-5 py-3.5">Barang &amp; Varian</th>
+                    <th class="px-5 py-3.5">Total &amp; Bayar</th>
+                    <th class="px-5 py-3.5">Status</th>
+                    <th class="px-6 py-3.5 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-orders-tbody" class="divide-y divide-brand-border text-xs"></tbody>
+              </table>
+            </div>
+
+            <!-- Mobile / Tablet Card Grid -->
+            <div id="admin-orders-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 sm:p-5 bg-[#FAFAFB] lg:hidden"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- ORDER DETAIL DIALOG -->
+    <dialog id="admin-order-detail-dialog" closedby="any" aria-labelledby="admin-detail-title" class="w-[min(94vw,660px)] max-h-[88vh] overflow-y-auto p-0 rounded-2xl border border-brand-border bg-white text-brand-dark shadow-2xl">
+      <div class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-brand-border bg-white px-5 sm:px-6 py-5">
+        <div class="min-w-0">
+          <p class="text-[9px] font-extrabold uppercase tracking-[0.24em] text-brand-muted">Detail Pesanan</p>
+          <h2 id="admin-detail-title" class="mt-1 font-mono text-sm sm:text-base font-extrabold tracking-wider text-brand-dark break-all"></h2>
+        </div>
+        <form method="dialog" class="shrink-0">
+          <button type="submit" aria-label="Tutup detail pesanan" class="flex h-10 w-10 items-center justify-center rounded-lg border border-brand-border hover:bg-neutral-100 transition-colors">
+            <iconify-icon icon="lucide:x" class="text-lg"></iconify-icon>
+          </button>
+        </form>
+      </div>
+      <div id="admin-detail-body" class="p-5 sm:p-6 space-y-5"></div>
+    </dialog>
+
+    <!-- FOOTER MINIMALIS -->
+    <footer class="bg-white border-t border-brand-border py-12 px-5 sm:px-10 md:px-14 mt-auto">
+      <div class="max-w-[1440px] mx-auto flex flex-col md:flex-row justify-between items-center gap-5 text-center md:text-left">
+        <a href="02-nevermind-fungsional-arsitektural.html" class="font-display font-extrabold text-lg sm:text-xl tracking-[0.18em] uppercase text-brand-dark">
+          NEVERMIND
+        </a>
+        <div class="flex flex-wrap justify-center gap-x-6 gap-y-2.5 text-[10px] font-bold uppercase tracking-widest text-brand-muted">
+          <a href="02-nevermind-fungsional-arsitektural.html" class="hover:text-brand-dark transition-colors">Beranda</a>
+          <a href="01-katalog-koleksi-nevermind.html" class="hover:text-brand-dark transition-colors">Katalog</a>
+          <a href="06-pembayaran-nevermind.html" class="hover:text-brand-dark transition-colors">Pembayaran</a>
+          <a href="04-hubungi-kami-nevermind-wear.html" class="hover:text-brand-dark transition-colors">Kontak</a>
+        </div>
+        <p class="text-[10px] text-brand-muted uppercase tracking-[0.18em]">© 2026 NEVERMIND INDONESIA.</p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="navigation.js" defer></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const store = window.NevermindStore;
+      if (!store) return;
+
+      const deniedSection = document.getElementById('admin-access-denied');
+      const deniedRoleText = document.getElementById('denied-role-text');
+      const deniedRedirectNote = document.getElementById('denied-redirect-note');
+      const deniedCountdownEl = document.getElementById('denied-countdown');
+      const dashboardEl = document.getElementById('admin-dashboard-content');
+      const tbody = document.getElementById('admin-orders-tbody');
+      const cardsWrap = document.getElementById('admin-orders-cards');
+      const tableWrap = document.getElementById('admin-table-wrap');
+      const emptyState = document.getElementById('admin-empty-state');
+      const visibleCountEl = document.getElementById('admin-visible-count');
+      const sourceSelect = document.getElementById('admin-source-filter');
+      const searchInput = document.getElementById('admin-search-input');
+      const detailDialog = document.getElementById('admin-order-detail-dialog');
+      const detailTitle = document.getElementById('admin-detail-title');
+      const detailBody = document.getElementById('admin-detail-body');
+
+      store.enableDialogLightDismiss(detailDialog);
+
+      let activeStatusFilter = 'ALL';
+      let activeSourceFilter = 'ALL';
+      let activeQuery = '';
+      let redirectTimer = null;
+
+      window.addEventListener('scroll', () => {
+        const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
+        const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+        const ratio = height > 0 ? winScroll / height : 0;
+        const bar = document.getElementById('scroll-progress');
+        if (bar) bar.style.transform = `scaleX(${ratio})`;
+      }, { passive: true });
+
+      const STATUS_META = {
+        MENUNGGU: {
+          label: 'Menunggu',
+          badgeClass: 'border border-amber-200 bg-amber-50 text-amber-800',
+          dotClass: 'bg-amber-600',
+          next: 'DIPROSES',
+          nextLabel: 'Proses Pesanan'
+        },
+        DIPROSES: {
+          label: 'Diproses',
+          badgeClass: 'border border-neutral-300 bg-neutral-100 text-brand-dark',
+          dotClass: 'bg-brand-dark',
+          next: 'DIKIRIM',
+          nextLabel: 'Kirim Pesanan'
+        },
+        DIKIRIM: {
+          label: 'Dikirim',
+          badgeClass: 'border border-sky-200 bg-sky-50 text-sky-800',
+          dotClass: 'bg-sky-600',
+          next: 'SELESAI',
+          nextLabel: 'Selesaikan'
+        },
+        SELESAI: {
+          label: 'Selesai',
+          badgeClass: 'border border-emerald-200 bg-emerald-50 text-emerald-800',
+          dotClass: 'bg-emerald-600',
+          next: null,
+          nextLabel: 'Selesai'
+        }
+      };
+
+      function clearRedirectTimer() {
+        if (redirectTimer) {
+          clearInterval(redirectTimer);
+          redirectTimer = null;
+        }
+      }
+
+      function formatDate(iso) {
+        try {
+          return new Date(iso).toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch {
+          return '-';
+        }
+      }
+
+      function createEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined && text !== null) el.textContent = String(text);
+        return el;
+      }
+
+      function makeStatusBadge(statusKey) {
+        const meta = STATUS_META[statusKey] || STATUS_META.MENUNGGU;
+        const badge = createEl('span', `inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.14em] whitespace-nowrap ${meta.badgeClass}`);
+        badge.append(
+          createEl('span', `h-1.5 w-1.5 rounded-full shrink-0 ${meta.dotClass}`),
+          createEl('span', '', meta.label)
+        );
+        return badge;
+      }
+
+      function applyAccessGate() {
+        const session = store.getAuthSession();
+        if (store.isAdmin()) {
+          clearRedirectTimer();
+          deniedSection.classList.add('hidden');
+          dashboardEl.classList.remove('hidden');
+          renderOrders();
+          return;
+        }
+
+        // Strict lock: wipe any order DOM and close detail dialog immediately
+        if (detailDialog.open) detailDialog.close();
+        tbody.replaceChildren();
+        cardsWrap.replaceChildren();
+        dashboardEl.classList.add('hidden');
+        deniedSection.classList.remove('hidden');
+
+        deniedRoleText.textContent = session?.role === 'USER'
+          ? `Anda sedang masuk sebagai akun User (${session.name}). Halaman Dashboard Admin hanya dapat diakses oleh role Admin.`
+          : 'Anda belum masuk sebagai Admin. Halaman Dashboard Admin hanya dapat diakses oleh pengguna dengan role Admin.';
+
+        store.showToast('AKSES DITOLAK — HANYA ADMIN YANG DAPAT MASUK');
+
+        clearRedirectTimer();
+        let remain = 3;
+        deniedCountdownEl.textContent = String(remain);
+        deniedRedirectNote.textContent = `Mengarahkan ke beranda dalam ${remain} detik...`;
+        redirectTimer = setInterval(() => {
+          const authDialog = document.getElementById('role-auth-dialog');
+          if (authDialog?.open) {
+            clearRedirectTimer();
+            deniedRedirectNote.textContent = 'Redirect dijeda selama jendela login terbuka.';
+            return;
+          }
+          remain -= 1;
+          if (remain <= 0) {
+            clearRedirectTimer();
+            window.location.replace(`${store.routes.home}?denied=admin`);
+            return;
+          }
+          deniedCountdownEl.textContent = String(remain);
+          deniedRedirectNote.textContent = `Mengarahkan ke beranda dalam ${remain} detik...`;
+        }, 1000);
+      }
+
+      function updateKPIs(allOrders) {
+        const pendingCount = allOrders.filter((o) => o.orderStatus === 'MENUNGGU').length;
+        const processingCount = allOrders.filter((o) => o.orderStatus === 'DIPROSES').length;
+        const shippedCount = allOrders.filter((o) => o.orderStatus === 'DIKIRIM').length;
+        const doneCount = allOrders.filter((o) => o.orderStatus === 'SELESAI').length;
+        const checkoutCount = allOrders.filter((o) => o._source === 'checkout').length;
+        const demoCount = allOrders.filter((o) => o._source === 'demo').length;
+        const paidCount = allOrders.filter((o) => o.status === 'PAID').length;
+        const revenue = allOrders.reduce((sum, o) => sum + Number(o.totals?.total || 0), 0);
+
+        document.getElementById('kpi-total-orders').textContent = String(allOrders.length);
+        document.getElementById('kpi-total-breakdown').textContent = `${checkoutCount} checkout · ${demoCount} contoh`;
+        document.getElementById('kpi-pending-orders').textContent = String(pendingCount);
+        document.getElementById('kpi-processing-orders').textContent = String(processingCount);
+        document.getElementById('kpi-done-sub').textContent = `${shippedCount} dikirim · ${doneCount} selesai`;
+        document.getElementById('kpi-total-revenue').textContent = store.formatPrice(revenue);
+        document.getElementById('kpi-paid-sub').textContent = `${paidCount} pesanan lunas`;
+
+        const counts = { ALL: allOrders.length, MENUNGGU: pendingCount, DIPROSES: processingCount, DIKIRIM: shippedCount, SELESAI: doneCount };
+        Object.entries(counts).forEach(([key, val]) => {
+          const el = document.querySelector(`[data-filter-count="${key}"]`);
+          if (el) el.textContent = String(val);
+        });
+      }
+
+      function handleAdvanceStatus(orderId, nextStatus, extras = {}) {
+        const updated = store.updateOrderStatus(orderId, nextStatus, extras);
+        if (updated) {
+          store.showToast(`${orderId} → ${STATUS_META[nextStatus].label.toUpperCase()}`);
+          renderOrders();
+        }
+        return updated;
+      }
+
+      function openOrderDetail(order) {
+        if (!store.isAdmin()) return;
+        detailTitle.textContent = order.id;
+        detailBody.replaceChildren();
+
+        const topGrid = createEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-4');
+        const customerBox = createEl('div', 'rounded-xl border border-brand-border bg-[#FAFAFB] p-4 space-y-1.5 min-w-0');
+        customerBox.append(
+          createEl('p', 'text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted mb-1', 'Pelanggan & Pengiriman'),
+          createEl('p', 'text-xs font-extrabold text-brand-dark break-words', order.shipping?.name || '-'),
+          createEl('p', 'text-xs text-brand-muted break-all', order.shipping?.email || '-'),
+          createEl('p', 'text-xs text-brand-muted', order.shipping?.phone || '-'),
+          createEl('p', 'text-xs text-brand-dark pt-1 leading-relaxed break-words', [
+            order.shipping?.address,
+            [order.shipping?.city, order.shipping?.postal].filter(Boolean).join(' ')
+          ].filter(Boolean).join(', ')),
+          createEl('p', 'text-[10px] font-bold uppercase tracking-wider text-brand-muted pt-1', order.shipping?.methodLabel || '-')
+        );
+        if (order.shipping?.notes) {
+          customerBox.append(createEl('p', 'text-[11px] italic text-brand-muted break-words', `Catatan: "${order.shipping.notes}"`));
+        }
+
+        const metaBox = createEl('div', 'rounded-xl border border-brand-border bg-[#FAFAFB] p-4 space-y-2.5 min-w-0');
+        metaBox.append(
+          createEl('p', 'text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted', 'Informasi Pesanan'),
+          createEl('p', 'text-xs text-brand-dark', `Tanggal: ${formatDate(order.createdAt)}`),
+          createEl('p', 'text-xs text-brand-dark break-words', `Pembayaran: ${order.methodLabel || '-'}`),
+          createEl('p', 'text-xs font-bold ' + (order.status === 'PAID' ? 'text-emerald-700' : 'text-amber-700'),
+            order.status === 'PAID' ? 'Status Bayar: Lunas' : 'Status Bayar: Belum Bayar')
+        );
+
+        let badgeHolder = createEl('div', 'pt-0.5');
+        badgeHolder.append(makeStatusBadge(order.orderStatus));
+
+        const statusControlWrap = createEl('div', 'pt-2 space-y-2.5');
+        statusControlWrap.append(createEl('label', 'block text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted', 'Status Pesanan (Maju Satu Arah)'));
+        const select = createEl('select', 'w-full rounded-lg border border-brand-border bg-white px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-brand-dark focus:border-brand-dark focus:outline-none');
+        const curIdx = store.ORDER_STATUSES.indexOf(order.orderStatus);
+        store.ORDER_STATUSES.forEach((st, idx) => {
+          const opt = document.createElement('option');
+          opt.value = st;
+          opt.textContent = STATUS_META[st].label;
+          opt.selected = st === order.orderStatus;
+          if (idx < curIdx) opt.disabled = true;
+          select.appendChild(opt);
+        });
+
+        const resiLabel = createEl('label', 'block text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted pt-1', 'Nomor Resi (Opsional)');
+        const resiInput = createEl('input', 'w-full rounded-lg border border-brand-border bg-white px-3.5 py-2 text-xs font-mono text-brand-dark placeholder-brand-muted focus:border-brand-dark focus:outline-none');
+        resiInput.type = 'text';
+        resiInput.placeholder = 'Contoh: JNE1234567890';
+        resiInput.value = order.noResi || '';
+
+        const saveBtn = createEl('button', 'w-full rounded-full bg-brand-dark px-4 py-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 transition-colors', 'Simpan Status & Resi');
+        saveBtn.type = 'button';
+        saveBtn.addEventListener('click', () => {
+          const next = select.value;
+          const updated = handleAdvanceStatus(order.id, next, { noResi: resiInput.value });
+          if (!updated) {
+            store.showToast('STATUS HANYA DAPAT MAJU SATU ARAH');
+            return;
+          }
+          order.orderStatus = updated.orderStatus;
+          order.noResi = updated.noResi;
+          badgeHolder.replaceChildren(makeStatusBadge(updated.orderStatus));
+          const updatedIdx = store.ORDER_STATUSES.indexOf(updated.orderStatus);
+          [...select.options].forEach((o, i) => { o.disabled = i < updatedIdx; });
+        });
+
+        statusControlWrap.append(select, resiLabel, resiInput, saveBtn);
+        metaBox.append(badgeHolder, statusControlWrap);
+
+        topGrid.append(customerBox, metaBox);
+        detailBody.append(topGrid);
+
+        const itemsWrap = createEl('div', 'space-y-2.5');
+        itemsWrap.append(createEl('p', 'text-[9px] font-extrabold uppercase tracking-[0.2em] text-brand-muted', 'Barang Dipesan'));
+        const list = createEl('div', 'divide-y divide-brand-border rounded-xl border border-brand-border overflow-hidden');
+        (order.items || []).forEach((item) => {
+          const row = createEl('div', 'flex items-start gap-3.5 p-3.5 bg-white');
+          const img = document.createElement('img');
+          img.src = item.image || store.productDetails[item.id]?.image || '';
+          img.alt = item.name || 'Produk';
+          img.className = 'h-16 w-14 rounded-md bg-brand-card object-cover shrink-0';
+          const info = createEl('div', 'min-w-0 flex-1');
+          info.append(
+            createEl('p', 'text-[11px] font-bold uppercase tracking-wider leading-snug break-words', item.name || '-'),
+            createEl('p', 'text-[10px] uppercase text-brand-muted mt-1 leading-snug', `${item.size || '-'} · ${item.color || '-'} · Qty ${item.quantity}`),
+            createEl('p', 'sm:hidden text-xs font-extrabold text-brand-dark mt-1.5', store.formatPrice(Number(item.price) * Number(item.quantity)))
+          );
+          const price = createEl('p', 'hidden sm:block text-xs font-extrabold shrink-0 text-brand-dark tabular-nums', store.formatPrice(Number(item.price) * Number(item.quantity)));
+          row.append(img, info, price);
+          list.append(row);
+        });
+        itemsWrap.append(list);
+        detailBody.append(itemsWrap);
+
+        const totalsBox = createEl('div', 'rounded-xl border border-brand-border bg-[#FAFAFB] p-4 space-y-2 text-xs');
+        const addTotalRow = (label, value, strong = false) => {
+          const r = createEl('div', strong ? 'flex justify-between gap-3 pt-2.5 border-t border-brand-border text-sm font-extrabold' : 'flex justify-between gap-3 text-brand-muted');
+          r.append(
+            createEl('span', strong ? 'uppercase tracking-wider text-brand-dark' : '', label),
+            createEl('span', (strong ? 'text-brand-dark' : 'text-brand-dark font-semibold') + ' tabular-nums shrink-0', value)
+          );
+          totalsBox.append(r);
+        };
+        addTotalRow('Subtotal', store.formatPrice(order.totals?.subtotal || 0));
+        if (order.totals?.discount > 0) {
+          addTotalRow(order.totals.discountLabel || 'Diskon', `−${store.formatPrice(order.totals.discount)}`);
+        }
+        addTotalRow('Ongkos Kirim', order.totals?.shipping === 0 ? 'GRATIS' : store.formatPrice(order.totals?.shipping || 0));
+        addTotalRow('Total', store.formatPrice(order.totals?.total || 0), true);
+        detailBody.append(totalsBox);
+
+        detailDialog.showModal();
+      }
+
+      function buildItemsSummary(items) {
+        const wrap = createEl('div', 'space-y-2 min-w-0');
+        (items || []).forEach((item) => {
+          const line = createEl('div', 'flex flex-col min-w-0');
+          line.append(
+            createEl('span', 'font-bold text-brand-dark uppercase tracking-wide text-[11px] leading-snug break-words', `${item.name} × ${item.quantity}`),
+            createEl('span', 'text-[10px] text-brand-muted uppercase leading-snug', [item.size && `Uk. ${item.size}`, item.color].filter(Boolean).join(' · '))
+          );
+          wrap.append(line);
+        });
+        return wrap;
+      }
+
+      function buildActionButtons(order, compact = false) {
+        const meta = STATUS_META[order.orderStatus] || STATUS_META.MENUNGGU;
+        const wrap = createEl('div', compact ? 'flex items-center gap-2 w-full' : 'flex flex-col items-end gap-2');
+
+        if (meta.next) {
+          const nextBtn = createEl(
+            'button',
+            compact
+              ? 'flex-1 min-h-[40px] rounded-full bg-brand-dark px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800 transition-colors'
+              : 'rounded-full bg-brand-dark px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 transition-colors whitespace-nowrap',
+            meta.nextLabel
+          );
+          nextBtn.type = 'button';
+          nextBtn.addEventListener('click', () => handleAdvanceStatus(order.id, meta.next));
+          wrap.append(nextBtn);
+        } else {
+          const doneBadge = createEl(
+            'span',
+            compact
+              ? 'flex-1 min-h-[40px] inline-flex items-center justify-center rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-800'
+              : 'inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-800 whitespace-nowrap',
+            'Terselesaikan'
+          );
+          wrap.append(doneBadge);
+        }
+
+        const detailBtn = createEl(
+          'button',
+          compact
+            ? 'min-h-[40px] rounded-full border border-brand-border bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-dark hover:border-brand-dark transition-colors shrink-0'
+            : 'text-[10px] font-bold uppercase tracking-[0.14em] text-brand-muted underline underline-offset-4 hover:text-brand-dark transition-colors',
+          'Detail'
+        );
+        detailBtn.type = 'button';
+        detailBtn.addEventListener('click', () => openOrderDetail(order));
+        wrap.append(detailBtn);
+
+        return wrap;
+      }
+
+      function renderOrders() {
+        if (!store.isAdmin()) return;
+
+        const allOrders = store.getAllAdminOrders();
+        updateKPIs(allOrders);
+
+        const q = activeQuery.trim().toLowerCase();
+        const filtered = allOrders.filter((order) => {
+          const statusMatch = activeStatusFilter === 'ALL' || order.orderStatus === activeStatusFilter;
+          const sourceMatch = activeSourceFilter === 'ALL' || order._source === activeSourceFilter;
+          if (!statusMatch || !sourceMatch) return false;
+          if (!q) return true;
+          const itemText = (order.items || []).map((i) => `${i.name} ${i.color} ${i.size}`).join(' ').toLowerCase();
+          return (
+            String(order.id).toLowerCase().includes(q) ||
+            String(order.shipping?.name || '').toLowerCase().includes(q) ||
+            String(order.shipping?.city || '').toLowerCase().includes(q) ||
+            String(order.shipping?.email || '').toLowerCase().includes(q) ||
+            itemText.includes(q)
+          );
+        });
+
+        visibleCountEl.textContent = String(filtered.length);
+        const isEmpty = filtered.length === 0;
+        emptyState.classList.toggle('hidden', !isEmpty);
+        tableWrap.classList.toggle('lg:block', !isEmpty);
+        tableWrap.classList.toggle('hidden', true);
+        cardsWrap.classList.toggle('hidden', isEmpty);
+
+        tbody.replaceChildren();
+        cardsWrap.replaceChildren();
+
+        filtered.forEach((order) => {
+          const sourceBadgeClass = order._source === 'checkout'
+            ? 'bg-brand-dark text-white'
+            : 'border border-brand-border bg-brand-card text-brand-muted';
+          const sourceLabel = order._source === 'checkout' ? 'Checkout' : 'Contoh';
+          const payBadgeClass = order.status === 'PAID'
+            ? 'text-emerald-700'
+            : 'text-amber-700';
+          const payLabel = order.status === 'PAID' ? 'Lunas' : 'Belum Bayar';
+
+          // Desktop Table Row
+          const tr = document.createElement('tr');
+          tr.className = 'align-top hover:bg-[#FAFAFB] transition-colors';
+
+          const tdId = createEl('td', 'px-6 py-4 whitespace-nowrap');
+          tdId.append(
+            createEl('p', 'font-mono text-xs font-extrabold text-brand-dark', order.id),
+            createEl('p', 'mt-1 text-[10px] text-brand-muted', formatDate(order.createdAt)),
+            createEl('span', `mt-2 inline-block rounded-full px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] ${sourceBadgeClass}`, sourceLabel)
+          );
+
+          const tdCust = createEl('td', 'px-5 py-4 min-w-[160px]');
+          tdCust.append(
+            createEl('p', 'font-bold text-brand-dark break-words', order.shipping?.name || '-'),
+            createEl('p', 'mt-0.5 text-[11px] text-brand-muted break-words', order.shipping?.city || '-'),
+            createEl('p', 'text-[11px] text-brand-muted', order.shipping?.phone || '')
+          );
+
+          const tdItems = createEl('td', 'px-5 py-4 min-w-[220px] max-w-[300px]');
+          tdItems.append(buildItemsSummary(order.items));
+
+          const tdTotal = createEl('td', 'px-5 py-4 whitespace-nowrap');
+          tdTotal.append(
+            createEl('p', 'font-bold text-brand-dark text-xs tabular-nums', store.formatPrice(order.totals?.total || 0)),
+            createEl('p', 'mt-0.5 text-[10px] text-brand-muted', order.methodLabel || '-'),
+            createEl('span', `text-[10px] font-bold uppercase ${payBadgeClass}`, payLabel)
+          );
+
+          const tdStatus = createEl('td', 'px-5 py-4 whitespace-nowrap');
+          tdStatus.append(makeStatusBadge(order.orderStatus));
+          if (order.noResi) {
+            tdStatus.append(createEl('p', 'mt-1.5 font-mono text-[10px] font-bold text-brand-muted', `Resi: ${order.noResi}`));
+          }
+
+          const tdAction = createEl('td', 'px-6 py-4 whitespace-nowrap');
+          tdAction.append(buildActionButtons(order, false));
+
+          tr.append(tdId, tdCust, tdItems, tdTotal, tdStatus, tdAction);
+          tbody.append(tr);
+
+          // Mobile / Tablet Order Card
+          const card = createEl('article', 'rounded-xl border border-brand-border bg-white p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-[0_1px_2px_rgba(28,28,30,0.03)] min-w-0');
+
+          const cardHead = createEl('div', 'flex flex-wrap items-start justify-between gap-2.5 border-b border-brand-border pb-3');
+          const cardHeadLeft = createEl('div', 'min-w-0');
+          cardHeadLeft.append(
+            createEl('p', 'font-mono text-xs font-extrabold text-brand-dark break-all', order.id),
+            createEl('p', 'text-[10px] text-brand-muted mt-0.5', formatDate(order.createdAt))
+          );
+          cardHead.append(cardHeadLeft, makeStatusBadge(order.orderStatus));
+
+          const cardCust = createEl('div', 'flex flex-wrap items-start justify-between gap-2 text-xs min-w-0');
+          const cardCustLeft = createEl('div', 'min-w-0 flex-1');
+          cardCustLeft.append(
+            createEl('p', 'font-bold text-brand-dark break-words', order.shipping?.name || '-'),
+            createEl('p', 'text-[11px] text-brand-muted break-words', order.shipping?.city || '-')
+          );
+          cardCust.append(
+            cardCustLeft,
+            createEl('span', `shrink-0 rounded-full px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-[0.12em] ${sourceBadgeClass}`, sourceLabel)
+          );
+
+          const cardTotal = createEl('div', 'rounded-lg bg-[#FAFAFB] border border-brand-border px-3.5 py-3 flex flex-wrap items-center justify-between gap-2');
+          const cardTotalLeft = createEl('div', 'min-w-0');
+          cardTotalLeft.append(
+            createEl('p', 'text-[10px] uppercase text-brand-muted leading-snug break-words', order.methodLabel || '-'),
+            createEl('span', `text-[10px] font-bold uppercase ${payBadgeClass}`, payLabel)
+          );
+          cardTotal.append(
+            cardTotalLeft,
+            createEl('p', 'font-display font-extrabold text-base text-brand-dark tabular-nums shrink-0', store.formatPrice(order.totals?.total || 0))
+          );
+
+          card.append(cardHead, cardCust, buildItemsSummary(order.items), cardTotal, buildActionButtons(order, true));
+          cardsWrap.append(card);
+        });
+      }
+
+      document.getElementById('denied-admin-login-btn').addEventListener('click', () => {
+        clearRedirectTimer();
+        deniedRedirectNote.textContent = 'Silakan masuk dengan akun yang memiliki akses admin.';
+        store.openRoleAuthDialog();
+      });
+
+      document.getElementById('admin-logout-btn').addEventListener('click', () => {
+        store.logoutSession();
+        store.showToast('BERHASIL KELUAR');
+        window.location.href = store.routes.home;
+      });
+
+      document.querySelectorAll('[data-status-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeStatusFilter = btn.dataset.statusFilter;
+          document.querySelectorAll('[data-status-filter]').forEach((b) => {
+            const active = b.dataset.statusFilter === activeStatusFilter;
+            b.setAttribute('aria-pressed', String(active));
+            b.className = active
+              ? 'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-brand-dark text-white border border-brand-dark transition-colors'
+              : 'inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[10px] font-bold uppercase tracking-[0.14em] bg-white text-brand-dark border border-brand-border hover:border-brand-dark transition-colors';
+            const cnt = b.querySelector('[data-filter-count]');
+            if (cnt) cnt.className = active ? 'opacity-75 tabular-nums' : 'text-brand-muted tabular-nums';
+          });
+          renderOrders();
+        });
+      });
+
+      sourceSelect.addEventListener('change', () => {
+        activeSourceFilter = sourceSelect.value;
+        renderOrders();
+      });
+
+      searchInput.addEventListener('input', () => {
+        activeQuery = searchInput.value;
+        renderOrders();
+      });
+
+      document.getElementById('admin-reset-filters-btn').addEventListener('click', () => {
+        activeStatusFilter = 'ALL';
+        activeSourceFilter = 'ALL';
+        activeQuery = '';
+        sourceSelect.value = 'ALL';
+        searchInput.value = '';
+        document.querySelector('[data-status-filter="ALL"]').click();
+      });
+
+      window.addEventListener('nevermind:auth-change', applyAccessGate);
+      window.addEventListener('nevermind:orders-change', () => {
+        if (store.isAdmin()) renderOrders();
+      });
+
+      applyAccessGate();
+    });
+  </script>
+</body>
+</html>
