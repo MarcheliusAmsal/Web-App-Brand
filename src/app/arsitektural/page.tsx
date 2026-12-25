@@ -1,0 +1,71 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { getProducts } from "@/lib/products";
+import ProductCard from "@/components/ProductCard";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Fungsional Arsitektural",
+};
+
+export default async function ArsitekturalPage() {
+  const products = await getProducts();
+  const showcase = products.slice(0, 4);
+
+  return (
+    <main>
+      <section className="bg-brand-surface border-b border-brand-border py-20 sm:py-28 px-6 sm:px-10 md:px-20">
+        <div className="max-w-[1440px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
+          <div>
+            <span className="text-[10px] font-extrabold uppercase tracking-[0.4em] text-[#4A4A4F] block mb-5">
+              Filosofi Koleksi
+            </span>
+            <h1 className="font-display font-extrabold text-4xl sm:text-6xl uppercase tracking-tight leading-[0.96] mb-6">
+              Indifference<br />Looks Good.
+            </h1>
+            <p className="text-sm sm:text-base text-[#4A4A4F] max-w-md leading-relaxed mb-9">
+              Pendekatan desain monokrom arsitektural yang mengutamakan struktur potongan, material kelas workwear, dan durabilitas jangka panjang.
+            </p>
+            <Link
+              href="/catalog"
+              className="inline-flex rounded-full bg-brand-dark px-9 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors"
+            >
+              Jelajahi Katalog
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="aspect-square bg-white border border-brand-border overflow-hidden">
+              <img src="/images/products/jacket-tan-detroit.jpg" alt="Detroit Tan Canvas Jacket" className="w-full h-full object-cover" />
+            </div>
+            <div className="aspect-square bg-white border border-brand-border overflow-hidden">
+              <img src="/images/products/jeans-raw-selvedge.jpg" alt="Raw Indigo Selvedge Denim" className="w-full h-full object-cover" />
+            </div>
+            <div className="aspect-square bg-white border border-brand-border overflow-hidden">
+              <img src="/images/products/shoes-high-canvas-lifestyle.jpg" alt="High-Top Canvas Scythe Sneakers" className="w-full h-full object-cover" />
+            </div>
+            <div className="aspect-square bg-white border border-brand-border overflow-hidden">
+              <img src="/images/products/jacket-dark-olive.jpg" alt="Dark Olive Active Jacket" className="w-full h-full object-cover" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-20 px-6 sm:px-10 md:px-20">
+        <div className="max-w-[1440px] mx-auto">
+          <div className="flex items-end justify-between mb-12 gap-4">
+            <h2 className="font-display font-extrabold text-3xl uppercase tracking-tight">Paling Laris</h2>
+            <Link href="/catalog" className="text-[10px] font-bold uppercase tracking-widest border-b border-brand-dark pb-1">
+              Semua Produk
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {showcase.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

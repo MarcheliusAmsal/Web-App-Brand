@@ -1,0 +1,117 @@
+import Link from "next/link";
+import { getProducts } from "@/lib/products";
+import ProductCard from "@/components/ProductCard";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const products = await getProducts();
+  const featured = products.slice(0, 4);
+
+  return (
+    <main>
+      {/* Hero Section */}
+      <section className="bg-brand-surface border-b border-brand-border min-h-[calc(100dvh-68px)] flex items-center px-6 sm:px-10 md:px-20 py-14">
+        <div className="max-w-[1440px] mx-auto w-full grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-12 lg:gap-16 items-center">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-extrabold uppercase tracking-[0.4em] text-[#4A4A4F] mb-6">
+              COLLECTION 2026
+            </span>
+            <h1 className="font-display font-extrabold text-[clamp(1.85rem,4vw,4.15rem)] leading-[1.02] tracking-tight text-brand-dark mb-7">
+              <span className="block whitespace-nowrap">Indifference</span>
+              <span className="block whitespace-nowrap">Looks Good.</span>
+            </h1>
+            <p className="text-sm md:text-base font-medium text-[#4A4A4F] max-w-sm mb-10 leading-relaxed">
+              Mendefinisikan ulang pakaian fungsional dengan pendekatan minimalis arsitektural. Dibuat untuk mobilitas tinggi di lingkungan urban.
+            </p>
+            <div className="flex flex-wrap gap-4">
+              <Link
+                href="/catalog"
+                className="px-9 py-4 bg-brand-dark text-white rounded-full text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-800 transition-colors"
+              >
+                Ke Katalog
+              </Link>
+              <Link
+                href="/arsitektural"
+                className="px-8 py-4 border border-brand-dark text-brand-dark rounded-full text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-brand-dark hover:text-white transition-colors"
+              >
+                Arsitektural
+              </Link>
+            </div>
+          </div>
+
+          <div className="relative flex items-center justify-center">
+            <div className="w-full max-w-[480px] aspect-square bg-white border border-brand-border shadow-xl overflow-hidden">
+              <img
+                src="/images/products/jacket-olive-vintage.jpg"
+                alt="Vintage Olive Hooded Jacket NEVERMIND"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="absolute -bottom-6 -left-2 sm:-left-6 w-28 h-28 sm:w-36 sm:h-36 bg-white border border-brand-border p-4 flex items-center justify-center">
+              <span className="text-[10px] font-bold uppercase tracking-widest leading-loose text-center">
+                NEVERMIND<br />EST. 2026<br />SUB/ID
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Featured Products (1:1 Grid from Neon DB) */}
+      <section className="py-20 sm:py-24 px-5 sm:px-10 md:px-20 border-b border-brand-border">
+        <div className="max-w-[1440px] mx-auto">
+          <div className="flex items-end justify-between mb-12 sm:mb-16 gap-4">
+            <div>
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-brand-muted mb-2 block">
+                Kurasi Neon DB
+              </span>
+              <h2 className="font-display font-extrabold text-3xl sm:text-4xl uppercase tracking-tight">
+                Koleksi Unggulan
+              </h2>
+            </div>
+            <Link
+              href="/catalog"
+              className="text-[10px] font-bold uppercase tracking-widest border-b border-brand-dark pb-1 hover:text-brand-muted transition-colors shrink-0"
+            >
+              Lihat Semua Produk
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {featured.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Editorial Split */}
+      <section className="grid grid-cols-1 lg:grid-cols-2">
+        <div className="bg-white border-b lg:border-b-0 lg:border-r border-brand-border aspect-square lg:aspect-auto lg:h-[560px] overflow-hidden">
+          <img
+            src="/images/products/shoes-derby-black-lifestyle.jpg"
+            alt="Black Leather Derby Shoes Lifestyle"
+            className="w-full h-full object-cover"
+          />
+        </div>
+        <div className="bg-brand-dark text-white p-10 sm:p-16 lg:p-24 flex flex-col justify-center items-start">
+          <span className="text-[10px] font-bold tracking-[0.4em] uppercase text-neutral-400 mb-5">
+            Lookbook 2026
+          </span>
+          <h2 className="font-display font-extrabold text-3xl sm:text-5xl uppercase tracking-tight mb-6 leading-tight">
+            Sorotan Musim<br />Panas 2026
+          </h2>
+          <p className="text-sm text-neutral-300 max-w-sm mb-10 leading-loose">
+            Koleksi terbatas yang memadukan workwear jackets, sepatu kulit &amp; kanvas, serta raw selvedge denim dalam estetika monokrom yang tahan lama.
+          </p>
+          <Link
+            href="/catalog?imageType=lifestyle"
+            className="px-9 py-4 border border-white text-white rounded-full text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-white hover:text-brand-dark transition-colors"
+          >
+            Lihat Foto Lifestyle
+          </Link>
+        </div>
+      </section>
+    </main>
+  );
+}
