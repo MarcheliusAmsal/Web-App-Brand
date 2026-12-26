@@ -10,6 +10,20 @@ interface AuthFormProps {
   mode: "login" | "register";
 }
 
+function friendlyAuthError(code?: string, message?: string): string {
+  const normalized = `${code ?? ""} ${message ?? ""}`.toLowerCase();
+  if (normalized.includes("already") || normalized.includes("exists")) {
+    return "Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.";
+  }
+  if (normalized.includes("invalid") || normalized.includes("credentials")) {
+    return "Email atau password tidak sesuai.";
+  }
+  if (normalized.includes("password")) {
+    return "Password minimal 6 karakter.";
+  }
+  return message || "Autentikasi gagal. Silakan coba lagi.";
+}
+
 export default function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -27,16 +41,25 @@ export default function AuthForm({ mode }: AuthFormProps) {
     setLoading(true);
 
     try {
+      if (mode === "register" && name.trim().length < 2) {
+        setError("Nama harus terdiri dari minimal 2 karakter.");
+        return;
+      }
+      if (password.length < 6) {
+        setError("Password minimal 6 karakter.");
+        return;
+      }
+
       if (mode === "register") {
         const res = await signUp.email({ name: name.trim(), email: email.trim(), password });
         if (res.error) {
-          setError(res.error.message || "Gagal membuat akun.");
+          setError(friendlyAuthError(res.error.code, res.error.message));
           return;
         }
       } else {
         const res = await signIn.email({ email: email.trim(), password });
         if (res.error) {
-          setError(res.error.message || "Email atau password salah.");
+          setError(friendlyAuthError(res.error.code, res.error.message));
           return;
         }
       }
@@ -54,6 +77,30 @@ export default function AuthForm({ mode }: AuthFormProps) {
 
   return (
     <div className="w-full max-w-md mx-auto border border-brand-border bg-white p-7 sm:p-10">
+      <nav aria-label="Navigasi autentikasi" className="grid grid-cols-2 border-b border-brand-border mb-7">
+        <Link
+          href="/login"
+          aria-current={mode === "login" ? "page" : undefined}
+          className={`py-3 text-center text-[10px] font-extrabold uppercase tracking-widest whitespace-nowrap transition-colors duration-200 ${
+            mode === "login"
+              ? "border-b-2 border-brand-dark text-brand-dark"
+              : "text-brand-muted hover:text-brand-dark"
+          }`}
+        >
+          Masuk
+        </Link>
+        <Link
+          href="/register"
+          aria-current={mode === "register" ? "page" : undefined}
+          className={`py-3 text-center text-[10px] font-extrabold uppercase tracking-widest whitespace-nowrap transition-colors duration-200 ${
+            mode === "register"
+              ? "border-b-2 border-brand-dark text-brand-dark"
+              : "text-brand-muted hover:text-brand-dark"
+          }`}
+        >
+          Daftar Akun
+        </Link>
+      </nav>
       <p className="text-[10px] font-extrabold uppercase tracking-[0.28em] text-brand-muted mb-2">
         {mode === "login" ? "Autentikasi Better Auth" : "Daftar Akun Baru"}
       </p>
@@ -129,34 +176,12 @@ export default function AuthForm({ mode }: AuthFormProps) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full flex items-center justify-center gap-2 rounded-full bg-brand-dark py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2 rounded-full bg-brand-dark py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {loading ? "Memproses..." : mode === "login" ? "Masuk ke Akun" : "Buat Akun"}
           <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </form>
-
-      {mode === "login" && (
-        <div className="mt-7 border-t border-brand-border pt-5 text-[11px] text-brand-muted space-y-2">
-          <p className="font-bold uppercase tracking-widest text-[10px] text-brand-dark">Akun Uji (Hasil Seed)</p>
-          <div className="flex flex-col gap-1.5">
-            <button
-              type="button"
-              onClick={() => { setEmail("user@nevermind.id"); setPassword("user123"); }}
-              className="text-left border border-brand-border px-3 py-2 hover:border-brand-dark transition-colors"
-            >
-              User: <span className="font-mono font-semibold text-brand-dark">user@nevermind.id</span> / <span className="font-mono">user123</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setEmail("admin@nevermind.id"); setPassword("admin123"); }}
-              className="text-left border border-brand-border px-3 py-2 hover:border-brand-dark transition-colors"
-            >
-              Admin: <span className="font-mono font-semibold text-brand-dark">admin@nevermind.id</span> / <span className="font-mono">admin123</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       <p className="mt-7 text-center text-xs text-brand-muted">
         {mode === "login" ? (

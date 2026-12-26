@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CheckCircle2, Copy, CreditCard, Landmark, Printer, QrCode, Smartphone } from "lucide-react";
+import { CreditCard, Landmark, QrCode, Smartphone } from "lucide-react";
 import { FREE_SHIPPING_THRESHOLD, formatPrice, PROMO_CODES, SHIPPING_RATES } from "@/lib/format";
 import type { CartItemDTO } from "@/lib/types";
 
@@ -11,23 +12,12 @@ interface CheckoutClientProps {
   userEmail: string;
 }
 
-interface OrderResult {
-  order_code: string;
-  status: string;
-  payment_method: string;
-  payment_ref: string | null;
-  subtotal: number;
-  discount: number;
-  shipping_cost: number;
-  total: number;
-}
-
 export default function CheckoutClient({ userName, userEmail }: CheckoutClientProps) {
+  const router = useRouter();
   const [items, setItems] = useState<CartItemDTO[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [orderResult, setOrderResult] = useState<OrderResult | null>(null);
 
   const [name, setName] = useState(userName);
   const [email, setEmail] = useState(userEmail);
@@ -111,9 +101,13 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
         setError(data.error || "Gagal memproses pesanan.");
         return;
       }
-      setOrderResult(data.order);
       window.dispatchEvent(new Event("nevermind:cart-updated"));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (paymentMethod === "qris") {
+        router.push(`/orders/${data.order.id}/pay`);
+      } else {
+        router.push(`/orders?created=${encodeURIComponent(data.order.order_code)}&success=1`);
+      }
+      router.refresh();
     } catch {
       setError("Terjadi kesalahan koneksi.");
     } finally {
@@ -125,96 +119,12 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
     return <div className="py-20 text-center text-xs uppercase tracking-widest text-brand-muted">Memuat checkout...</div>;
   }
 
-  if (orderResult) {
-    return (
-      <section className="max-w-2xl mx-auto border border-brand-dark bg-white">
-        <div className="bg-brand-dark text-white p-8 sm:p-10">
-          <div className="flex items-center justify-between mb-6">
-            <span className="font-display font-extrabold text-lg tracking-[0.2em] uppercase">NEVERMIND</span>
-            <span className="border border-white/40 px-3 py-1 text-[10px] font-bold uppercase tracking-widest">
-              {orderResult.status === "PAID" ? "Pembayaran Berhasil" : "Menunggu Pembayaran"}
-            </span>
-          </div>
-          <div className="flex items-center gap-3 mb-2">
-            <CheckCircle2 className="w-7 h-7 text-emerald-400" />
-            <h2 className="font-display font-extrabold text-2xl sm:text-3xl uppercase tracking-tight">
-              Pesanan Berhasil Dibuat
-            </h2>
-          </div>
-          <p className="text-xs text-neutral-300">Pesanan tersimpan di Neon PostgreSQL untuk akun {email}.</p>
-        </div>
-
-        <div className="p-8 sm:p-10 space-y-6">
-          <div className="grid grid-cols-2 gap-6 border-b border-brand-border pb-6 text-xs">
-            <div>
-              <span className="block text-[10px] font-bold uppercase tracking-widest text-brand-muted mb-1">Kode Pesanan</span>
-              <span className="font-mono font-extrabold">{orderResult.order_code}</span>
-            </div>
-            <div>
-              <span className="block text-[10px] font-bold uppercase tracking-widest text-brand-muted mb-1">Metode Pembayaran</span>
-              <span className="font-bold">{orderResult.payment_method}</span>
-            </div>
-          </div>
-
-          {orderResult.payment_ref && (
-            <div className="border border-brand-border bg-brand-card/60 p-5 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-extrabold uppercase tracking-widest text-brand-muted mb-1">Kode Referensi / VA</p>
-                <p className="font-mono text-lg font-extrabold">{orderResult.payment_ref}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard?.writeText(orderResult.payment_ref || "")}
-                className="inline-flex items-center gap-1.5 border border-brand-dark bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-widest hover:bg-brand-dark hover:text-white"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                Salin
-              </button>
-            </div>
-          )}
-
-          <div className="space-y-2 text-xs border-b border-brand-border pb-6">
-            <div className="flex justify-between"><span className="text-brand-muted">Subtotal</span><span className="font-bold">{formatPrice(orderResult.subtotal)}</span></div>
-            {orderResult.discount > 0 && (
-              <div className="flex justify-between text-emerald-700"><span>Diskon</span><span className="font-bold">−{formatPrice(orderResult.discount)}</span></div>
-            )}
-            <div className="flex justify-between"><span className="text-brand-muted">Ongkos Kirim</span><span className="font-bold">{orderResult.shipping_cost === 0 ? "GRATIS" : formatPrice(orderResult.shipping_cost)}</span></div>
-            <div className="flex justify-between text-base font-extrabold pt-2 border-t border-brand-border"><span>Total</span><span>{formatPrice(orderResult.total)}</span></div>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-full border border-brand-dark px-6 py-3 text-[10px] font-bold uppercase tracking-widest hover:bg-brand-dark hover:text-white"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Cetak Struk
-            </button>
-            <Link
-              href="/orders"
-              className="rounded-full bg-brand-dark px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-white hover:bg-neutral-800"
-            >
-              Lihat Riwayat Pesanan
-            </Link>
-            <Link
-              href="/catalog"
-              className="rounded-full border border-brand-border px-6 py-3 text-[10px] font-bold uppercase tracking-widest hover:border-brand-dark"
-            >
-              Belanja Lagi
-            </Link>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   if (!items.length) {
     return (
       <div className="border border-brand-border bg-brand-card/40 px-6 py-20 text-center">
         <h2 className="font-display font-extrabold text-2xl uppercase tracking-tight mb-3">Keranjang Anda Kosong</h2>
         <p className="text-sm text-brand-muted mb-7">Tambahkan produk sebelum melanjutkan ke pembayaran.</p>
-        <Link href="/catalog" className="inline-flex rounded-full bg-brand-dark px-8 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white">
+        <Link href="/catalog" className="inline-flex rounded-full bg-brand-dark px-8 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200">
           Jelajahi Katalog
         </Link>
       </div>
@@ -292,6 +202,9 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
           <h2 className="font-display font-extrabold text-xl uppercase tracking-tight border-b border-brand-border pb-4">
             03 · Metode Pembayaran
           </h2>
+          <p className="text-xs text-brand-muted">
+            Semua pilihan di bawah adalah simulasi pembayaran. Tidak ada transaksi uang asli atau koneksi ke bank.
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
               { id: "qris", label: "QRIS Instan", sub: "Semua bank & e-wallet", Icon: QrCode },
@@ -313,7 +226,7 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
           {paymentMethod === "va" && (
             <div className="grid grid-cols-4 gap-2 pt-2">
               {["BCA", "Mandiri", "BNI", "BRI"].map((b) => (
-                <button key={b} type="button" onClick={() => setVaBank(b)} className={`border py-2.5 text-xs font-extrabold uppercase ${vaBank === b ? "bg-brand-dark text-white border-brand-dark" : "border-brand-border"}`}>
+                <button key={b} type="button" onClick={() => setVaBank(b)} className={`border py-2.5 text-xs font-extrabold uppercase transition-colors duration-200 active:scale-[0.98] ${vaBank === b ? "bg-brand-dark text-white border-brand-dark" : "border-brand-border hover:border-brand-dark"}`}>
                   {b}
                 </button>
               ))}
@@ -323,7 +236,7 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
           {paymentMethod === "ewallet" && (
             <div className="grid grid-cols-4 gap-2 pt-2">
               {["GoPay", "OVO", "DANA", "ShopeePay"].map((w) => (
-                <button key={w} type="button" onClick={() => setEwalletProvider(w)} className={`border py-2.5 text-[10px] font-extrabold uppercase ${ewalletProvider === w ? "bg-brand-dark text-white border-brand-dark" : "border-brand-border"}`}>
+                <button key={w} type="button" onClick={() => setEwalletProvider(w)} className={`border py-2.5 text-[10px] font-extrabold uppercase transition-colors duration-200 active:scale-[0.98] ${ewalletProvider === w ? "bg-brand-dark text-white border-brand-dark" : "border-brand-border hover:border-brand-dark"}`}>
                   {w}
                 </button>
               ))}
@@ -341,7 +254,7 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
         <div className="divide-y divide-brand-border px-6 max-h-72 overflow-y-auto">
           {items.map((item) => (
             <div key={item.id} className="flex gap-4 py-4">
-              <img src={item.image_url} alt={item.name} className="w-16 h-16 border border-brand-border object-cover shrink-0" />
+              <img src={item.image_url} alt={item.name} width={64} height={64} className="w-16 h-16 border border-brand-border object-cover shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-[11px] font-bold uppercase truncate">{item.name}</p>
                 <p className="text-[10px] text-brand-muted uppercase">Ukuran {item.size} · Qty {item.quantity}</p>
@@ -355,14 +268,14 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
           <label htmlFor="promo-code" className="block text-[10px] font-extrabold uppercase tracking-widest">Kode Promo</label>
           <div className="flex gap-2">
             <input id="promo-code" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} placeholder="NEVERMIND10" className="flex-1 border border-neutral-300 px-3 py-2.5 text-xs uppercase focus:border-brand-dark focus:outline-none" />
-            <button type="button" onClick={() => handleApplyPromo(promoInput)} className="bg-brand-dark text-white px-4 text-[10px] font-bold uppercase tracking-widest hover:bg-neutral-800">
+            <button type="button" onClick={() => handleApplyPromo(promoInput)} className="bg-brand-dark text-white px-4 text-[10px] font-bold uppercase tracking-widest hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200">
               Pakai
             </button>
           </div>
           {promoMsg && <p className={`text-[11px] font-semibold ${promoMsg.ok ? "text-emerald-700" : "text-red-700"}`}>{promoMsg.text}</p>}
           <div className="flex flex-wrap gap-1.5 pt-1">
             {["NEVERMIND10", "FREESHIP", "SUB2026"].map((c) => (
-              <button key={c} type="button" onClick={() => handleApplyPromo(c)} className="border border-brand-border px-2 py-1 text-[9px] font-bold uppercase tracking-wider hover:border-brand-dark">
+              <button key={c} type="button" onClick={() => handleApplyPromo(c)} className="border border-brand-border px-2 py-1 text-[9px] font-bold uppercase tracking-wider hover:border-brand-dark active:scale-[0.98] transition-colors duration-200">
                 {c}
               </button>
             ))}
@@ -386,7 +299,7 @@ export default function CheckoutClient({ userName, userEmail }: CheckoutClientPr
             type="submit"
             form="checkout-form"
             disabled={submitting}
-            className="w-full rounded-full bg-brand-dark py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors disabled:opacity-60"
+            className="w-full rounded-full bg-brand-dark py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Memproses Pesanan..." : `Bayar ${formatPrice(total)}`}
           </button>

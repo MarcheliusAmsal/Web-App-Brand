@@ -12,12 +12,11 @@ export const metadata: Metadata = {
 export default async function CatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; imageType?: string; q?: string }>;
+  searchParams: Promise<{ category?: string; q?: string }>;
 }) {
   const params = await searchParams;
   const products = await getProducts({
     category: params.category,
-    imageType: params.imageType,
     search: params.q,
   });
 

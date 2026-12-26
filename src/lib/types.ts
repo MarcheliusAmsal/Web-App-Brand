@@ -1,3 +1,5 @@
+import type { PaymentStatus } from "./payment";
+
 export interface ProductImage {
   id: number;
   product_id: number;
@@ -6,7 +8,6 @@ export interface ProductImage {
   is_primary: boolean;
   sort_order: number;
 }
-
 export interface Product {
   id: number;
   name: string;
@@ -38,8 +39,10 @@ export interface CartItemDTO {
 export interface OrderDTO {
   id: number;
   order_code: string;
-  status: "PENDING" | "PAID" | "SHIPPED" | "CANCELLED";
+  status: "MENUNGGU" | "DIPROSES" | "DIKIRIM" | "SELESAI";
   payment_method: string;
+  payment_status: PaymentStatus;
+  paid_at: string | null;
   payment_ref: string | null;
   shipping_method: string;
   shipping_name: string;

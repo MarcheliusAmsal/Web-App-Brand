@@ -3,17 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ChevronDown, LogOut, Menu, Search, ShieldCheck, ShoppingBag, User, X } from "lucide-react";
+import { LogOut, Menu, Search, ShieldCheck, ShoppingBag, User, X } from "lucide-react";
 import { signOut, useSession } from "@/lib/auth-client";
+import { useToast } from "@/components/ToastProvider";
 
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const { showToast } = useToast();
   const [cartCount, setCartCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [faqOpen, setFaqOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
   const user = session?.user as { name: string; email: string; role?: string } | undefined;
@@ -47,7 +48,6 @@ export default function Navbar() {
 
   useEffect(() => {
     setMobileOpen(false);
-    setFaqOpen(false);
     setUserMenuOpen(false);
   }, [pathname]);
 
@@ -94,34 +94,6 @@ export default function Navbar() {
           <Link href="/about" className={navLinkClass("/about")}>
             Tentang Kami
           </Link>
-          <div
-            className="relative h-full flex items-center"
-            onMouseEnter={() => setFaqOpen(true)}
-            onMouseLeave={() => setFaqOpen(false)}
-          >
-            <button
-              type="button"
-              onClick={() => setFaqOpen((v) => !v)}
-              aria-expanded={faqOpen}
-              className="h-full flex items-center gap-1.5 px-6 xl:px-8 text-[11px] font-semibold tracking-[0.08em] uppercase text-brand-dark hover:bg-neutral-50 transition-colors"
-            >
-              <span>FAQ</span>
-              <ChevronDown className={`w-3.5 h-3.5 text-brand-muted transition-transform ${faqOpen ? "rotate-180" : ""}`} />
-            </button>
-            {faqOpen && (
-              <div className="absolute top-[68px] left-0 w-56 bg-white border border-brand-border shadow-sm py-2 z-50">
-                <Link href="/contact#faq" className="block px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-                  Cara Memilih Ukuran
-                </Link>
-                <Link href="/contact#faq" className="block px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-                  Estimasi Pengiriman
-                </Link>
-                <Link href="/contact#faq" className="block px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-                  Retur &amp; Garansi
-                </Link>
-              </div>
-            )}
-          </div>
           <Link href="/contact" className={navLinkClass("/contact")}>
             Kontak
           </Link>
@@ -160,9 +132,11 @@ export default function Navbar() {
                       {isAdmin ? "Admin" : "User"}
                     </span>
                   </div>
-                  <Link href="/orders" className="block px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-                    Pesanan Saya
-                  </Link>
+                  {!isAdmin && (
+                    <Link href="/orders" className="block px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
+                      Pesanan Saya
+                    </Link>
+                  )}
                   {isAdmin && (
                     <Link href="/admin" className="block px-4 py-2.5 text-[11px] font-bold uppercase tracking-wider hover:bg-neutral-50">
                       Dashboard Admin
@@ -182,7 +156,7 @@ export default function Navbar() {
           ) : (
             <Link
               href="/login"
-              className="flex items-center px-4 sm:px-6 text-[10px] font-bold uppercase tracking-widest text-brand-dark hover:bg-neutral-50 transition-colors"
+              className="flex items-center px-4 sm:px-6 text-[10px] font-bold uppercase tracking-widest whitespace-nowrap text-brand-dark hover:bg-neutral-50 transition-colors duration-200"
             >
               Masuk
             </Link>
@@ -201,6 +175,12 @@ export default function Navbar() {
           <Link
             href="/cart"
             aria-label={`Keranjang belanja (${cartCount} item)`}
+            onClick={(event) => {
+              if (isAdmin) {
+                event.preventDefault();
+                showToast("Admin tidak dapat membeli produk");
+              }
+            }}
             className="relative flex items-center justify-center w-14 sm:w-[72px] bg-brand-dark text-white hover:bg-neutral-800 transition-colors"
           >
             <ShoppingBag className="w-[18px] h-[18px]" />
@@ -227,8 +207,13 @@ export default function Navbar() {
             <Link href="/catalog" className="block px-6 py-4 hover:bg-neutral-50">Katalog</Link>
             <Link href="/arsitektural" className="block px-6 py-4 hover:bg-neutral-50">Arsitektural</Link>
             <Link href="/about" className="block px-6 py-4 hover:bg-neutral-50">Tentang Kami</Link>
-            <Link href="/contact" className="block px-6 py-4 hover:bg-neutral-50">Kontak &amp; FAQ</Link>
-            <Link href="/orders" className="block px-6 py-4 hover:bg-neutral-50">Pesanan Saya</Link>
+            <Link href="/contact" className="block px-6 py-4 hover:bg-neutral-50">Kontak</Link>
+            {!isPending && !user && (
+              <Link href="/login" className="block px-6 py-4 hover:bg-neutral-50">Masuk</Link>
+            )}
+            {!isAdmin && (
+              <Link href="/orders" className="block px-6 py-4 hover:bg-neutral-50">Pesanan Saya</Link>
+            )}
             {isAdmin && <Link href="/admin" className="block px-6 py-4 hover:bg-neutral-50">Dashboard Admin</Link>}
           </div>
         </div>

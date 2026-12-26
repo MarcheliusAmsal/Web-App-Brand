@@ -2,6 +2,7 @@ import { config } from "dotenv";
 config({ path: ".env.local" });
 
 import { Pool } from "pg";
+import { neonConnectionString } from "./db-url";
 
 function maskToken(token: string): string {
   if (!token || token.length < 10) return "••••••";
@@ -9,11 +10,25 @@ function maskToken(token: string): string {
 }
 
 async function main() {
-  const connectionString = process.env.DATABASE_URL;
-  if (!connectionString) throw new Error("DATABASE_URL is not set in .env.local");
+  const rawConnectionString = process.env.DATABASE_URL;
+  if (!rawConnectionString) throw new Error("DATABASE_URL is not set in .env.local");
 
+  const connectionString = neonConnectionString(rawConnectionString);
   const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
   try {
+    const tableCounts = await pool.query<{ table_name: string; total: number }>(
+      `SELECT 'user' AS table_name, COUNT(*)::int AS total FROM "user"
+       UNION ALL SELECT 'session', COUNT(*)::int FROM "session"
+       UNION ALL SELECT 'account', COUNT(*)::int FROM "account"
+       UNION ALL SELECT 'verification', COUNT(*)::int FROM "verification"
+       UNION ALL SELECT 'products', COUNT(*)::int FROM products
+       UNION ALL SELECT 'product_images', COUNT(*)::int FROM product_images
+       UNION ALL SELECT 'cart_items', COUNT(*)::int FROM cart_items
+       UNION ALL SELECT 'orders', COUNT(*)::int FROM orders
+       UNION ALL SELECT 'order_items', COUNT(*)::int FROM order_items
+       ORDER BY table_name`
+    );
+
     const users = await pool.query<{
       id: string;
       name: string;
@@ -46,6 +61,9 @@ async function main() {
        GROUP BY "role"
        ORDER BY "role"`
     );
+
+    console.log("\n=== JUMLAH BARIS SELURUH TABEL ===");
+    console.table(tableCounts.rows);
 
     console.log("\n=== JUMLAH USER PER ROLE ===");
     console.table(roleCounts.rows);

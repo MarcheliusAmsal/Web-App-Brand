@@ -15,15 +15,31 @@ interface AdminStats {
     shipping_name: string;
     shipping_email: string;
     payment_method: string;
+    payment_status: string;
     total: number;
     created_at: string;
   }[];
+  productStocks: { id: number; name: string; stock: number }[];
 }
+
+const STATUS_SEQUENCE = ["MENUNGGU", "DIPROSES", "DIKIRIM", "SELESAI"] as const;
+const STATUS_LABELS: Record<(typeof STATUS_SEQUENCE)[number], string> = {
+  MENUNGGU: "Menunggu",
+  DIPROSES: "Diproses",
+  DIKIRIM: "Dikirim",
+  SELESAI: "Selesai",
+};
+
+const PAYMENT_LABELS: Record<string, string> = {
+  MENUNGGU_PEMBAYARAN: "Menunggu Pembayaran",
+  LUNAS: "Lunas",
+};
 
 export default function AdminStatsTable() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   async function loadStats() {
     setLoading(true);
@@ -48,12 +64,18 @@ export default function AdminStatsTable() {
   }, []);
 
   async function updateOrderStatus(id: number, status: string) {
+    setActionError(null);
     const res = await fetch("/api/admin/orders", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, status }),
     });
-    if (res.ok) loadStats();
+    if (res.ok) {
+      await loadStats();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    setActionError(data.error || "Gagal memperbarui status pesanan.");
   }
 
   const totalAdmin = stats?.roleCounts.find((r) => r.role === "admin")?.total ?? 0;
@@ -67,7 +89,7 @@ export default function AdminStatsTable() {
           type="button"
           onClick={loadStats}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-full border border-brand-dark px-5 py-2.5 text-[10px] font-bold uppercase tracking-widest hover:bg-brand-dark hover:text-white transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-full border border-brand-dark px-5 py-2.5 text-[10px] font-bold uppercase tracking-widest hover:bg-brand-dark hover:text-white active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh Data
@@ -77,6 +99,11 @@ export default function AdminStatsTable() {
       {error && (
         <div role="alert" className="border border-red-700 bg-red-50 p-4 text-xs text-red-800">
           {error}
+        </div>
+      )}
+      {actionError && (
+        <div role="alert" className="border border-red-700 bg-red-50 p-4 text-xs text-red-800">
+          {actionError}
         </div>
       )}
 
@@ -196,6 +223,7 @@ export default function AdminStatsTable() {
                 <th className="px-6 py-3.5">Kode Order</th>
                 <th className="px-6 py-3.5">Pelanggan</th>
                 <th className="px-6 py-3.5">Metode</th>
+                <th className="px-6 py-3.5">Pembayaran</th>
                 <th className="px-6 py-3.5">Total</th>
                 <th className="px-6 py-3.5">Status</th>
               </tr>
@@ -209,25 +237,77 @@ export default function AdminStatsTable() {
                     <p className="text-[10px] text-brand-muted">{o.shipping_email}</p>
                   </td>
                   <td className="px-6 py-3.5">{o.payment_method}</td>
+                  <td className="px-6 py-3.5">
+                    <span
+                      className={`border px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider ${
+                        o.payment_status === "LUNAS"
+                          ? "border-emerald-700 bg-emerald-50 text-emerald-800"
+                          : "border-red-300 bg-red-50 text-red-700"
+                      }`}
+                    >
+                      {PAYMENT_LABELS[o.payment_status] ?? o.payment_status}
+                    </span>
+                  </td>
                   <td className="px-6 py-3.5 font-bold tabular-nums">{formatPrice(o.total)}</td>
                   <td className="px-6 py-3.5">
-                    <select
-                      aria-label={`Status pesanan ${o.order_code}`}
-                      value={o.status}
-                      onChange={(e) => updateOrderStatus(o.id, e.target.value)}
-                      className="border border-brand-border px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider bg-white focus:border-brand-dark focus:outline-none"
-                    >
-                      <option value="PENDING">PENDING</option>
-                      <option value="PAID">PAID</option>
-                      <option value="SHIPPED">SHIPPED</option>
-                      <option value="CANCELLED">CANCELLED</option>
-                    </select>
+                    {STATUS_SEQUENCE.includes(o.status as (typeof STATUS_SEQUENCE)[number]) ? (
+                      (() => {
+                        const currentIndex = STATUS_SEQUENCE.indexOf(
+                          o.status as (typeof STATUS_SEQUENCE)[number]
+                        );
+                        const nextStatus = STATUS_SEQUENCE[currentIndex + 1];
+                        const blocked =
+                          o.status === "MENUNGGU" &&
+                          nextStatus === "DIPROSES" &&
+                          o.payment_status !== "LUNAS";
+                        return (
+                          <button
+                            type="button"
+                            disabled={!nextStatus || blocked}
+                            onClick={() => nextStatus && updateOrderStatus(o.id, nextStatus)}
+                            className="border border-brand-dark px-3 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-brand-dark hover:text-white active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {blocked
+                              ? "Menunggu Pembayaran"
+                              : `${STATUS_LABELS[o.status as (typeof STATUS_SEQUENCE)[number]]}${
+                                  nextStatus ? ` -> ${STATUS_LABELS[nextStatus]}` : " - Selesai"
+                                }`}
+                          </button>
+                        );
+                      })()
+                    ) : (
+                      <span>{o.status}</span>
+                    )}
                   </td>
                 </tr>
               ))}
               {!loading && !stats?.recentOrders.length && (
-                <tr><td colSpan={5} className="px-6 py-8 text-center text-brand-muted">Belum ada pesanan masuk.</td></tr>
+                <tr><td colSpan={6} className="px-6 py-8 text-center text-brand-muted">Belum ada pesanan masuk.</td></tr>
               )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="border border-brand-border bg-white overflow-hidden">
+        <div className="border-b border-brand-border px-6 py-4 bg-brand-card/40">
+          <h2 className="font-display font-extrabold text-sm uppercase tracking-widest">Stok Produk Aktual</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-brand-border text-[10px] font-extrabold uppercase tracking-widest text-brand-muted">
+                <th className="px-6 py-3.5">Produk</th>
+                <th className="px-6 py-3.5">Stok</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-brand-border">
+              {(stats?.productStocks ?? []).map((p) => (
+                <tr key={p.id}>
+                  <td className="px-6 py-3.5 font-bold">{p.name}</td>
+                  <td className="px-6 py-3.5 tabular-nums">{p.stock}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

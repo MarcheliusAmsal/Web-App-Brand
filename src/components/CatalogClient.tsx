@@ -16,13 +16,9 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
   const searchParams = useSearchParams();
 
   const initialCategory = searchParams.get("category") || "all";
-  const initialType = (searchParams.get("imageType") as "all" | "catalog" | "lifestyle") || "all";
   const initialQuery = searchParams.get("q") || "";
 
   const [category, setCategory] = useState(initialCategory);
-  const [imageType, setImageType] = useState<"all" | "catalog" | "lifestyle">(
-    ["all", "catalog", "lifestyle"].includes(initialType) ? initialType : "all"
-  );
   const [search, setSearch] = useState(initialQuery);
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [loading, setLoading] = useState(false);
@@ -31,7 +27,6 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
     let cancelled = false;
     const params = new URLSearchParams();
     if (category !== "all") params.set("category", category);
-    if (imageType !== "all") params.set("imageType", imageType);
     if (search.trim()) params.set("q", search.trim());
 
     const queryString = params.toString();
@@ -52,11 +47,10 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
     return () => {
       cancelled = true;
     };
-  }, [category, imageType, search, router]);
+  }, [category, search, router]);
 
   function resetFilters() {
     setCategory("all");
-    setImageType("all");
     setSearch("");
   }
 
@@ -83,10 +77,8 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
 
       <FilterBar
         category={category}
-        imageType={imageType}
         search={search}
         onCategoryChange={setCategory}
-        onImageTypeChange={setImageType}
         onSearchChange={setSearch}
       />
 
@@ -108,12 +100,12 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
               Produk Tidak Ditemukan
             </h2>
             <p className="text-xs text-brand-muted max-w-sm mx-auto mb-6">
-              Tidak ada produk yang cocok dengan filter kategori, jenis foto, atau kata kunci tersebut.
+              Tidak ada produk yang cocok dengan filter kategori atau kata kunci tersebut.
             </p>
             <button
               type="button"
               onClick={resetFilters}
-              className="rounded-full bg-brand-dark px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white hover:bg-neutral-800 transition-colors"
+              className="rounded-full bg-brand-dark px-7 py-3 text-[10px] font-bold uppercase tracking-[0.18em] text-white hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200"
             >
               Reset Filter
             </button>
@@ -121,7 +113,7 @@ export default function CatalogClient({ initialProducts }: CatalogClientProps) {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-10">
             {products.map((p) => (
-              <ProductCard key={p.id} product={p} activeImageType={imageType} />
+              <ProductCard key={p.id} product={p} />
             ))}
           </div>
         )}

@@ -4,10 +4,8 @@ import { Search } from "lucide-react";
 
 interface FilterBarProps {
   category: string;
-  imageType: "all" | "catalog" | "lifestyle";
   search: string;
   onCategoryChange: (cat: string) => void;
-  onImageTypeChange: (type: "all" | "catalog" | "lifestyle") => void;
   onSearchChange: (q: string) => void;
 }
 
@@ -18,22 +16,14 @@ const CATEGORIES = [
   { value: "denim", label: "Denim" },
 ];
 
-const IMAGE_TYPES: { value: "all" | "catalog" | "lifestyle"; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "catalog", label: "Katalog" },
-  { value: "lifestyle", label: "Lifestyle" },
-];
-
 export default function FilterBar({
   category,
-  imageType,
   search,
   onCategoryChange,
-  onImageTypeChange,
   onSearchChange,
 }: FilterBarProps) {
   const pill = (active: boolean) =>
-    `px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest whitespace-nowrap transition-colors ${
+    `px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest whitespace-nowrap transition-colors duration-200 ${
       active
         ? "bg-brand-dark text-white"
         : "border border-brand-border text-brand-dark hover:border-brand-dark bg-white"
@@ -60,22 +50,6 @@ export default function FilterBar({
             ))}
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-brand-muted mr-1 shrink-0">
-              Jenis Foto:
-            </span>
-            {IMAGE_TYPES.map((t) => (
-              <button
-                key={t.value}
-                type="button"
-                aria-pressed={imageType === t.value}
-                onClick={() => onImageTypeChange(t.value)}
-                className={pill(imageType === t.value)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="relative w-full lg:w-64 shrink-0">

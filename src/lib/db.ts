@@ -9,7 +9,9 @@ function getDatabaseUrl(): string {
   if (!url) {
     throw new Error("DATABASE_URL is not set in environment.");
   }
-  return url;
+  const parsed = new URL(url);
+  parsed.searchParams.set("uselibpqcompat", "true");
+  return parsed.toString();
 }
 
 export const pool =
@@ -18,6 +20,8 @@ export const pool =
     connectionString: getDatabaseUrl(),
     ssl: { rejectUnauthorized: false },
     max: 10,
+    idleTimeoutMillis: 30_000,
+    connectionTimeoutMillis: 10_000,
   });
 
 if (process.env.NODE_ENV !== "production") {

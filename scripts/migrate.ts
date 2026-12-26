@@ -4,14 +4,16 @@ config({ path: ".env.local" });
 import fs from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
+import { neonConnectionString } from "./db-url";
 
 async function migrate() {
-  const connectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!connectionString) {
+  const rawConnectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+  if (!rawConnectionString) {
     throw new Error("Missing DATABASE_URL_UNPOOLED or DATABASE_URL in .env.local");
   }
 
-  const sql = fs.readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8");
+  const connectionString = neonConnectionString(rawConnectionString);
+  const sql = fs.readFileSync(path.join(process.cwd(), "scripts", "schema.sql"), "utf8");
   const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
 
   try {

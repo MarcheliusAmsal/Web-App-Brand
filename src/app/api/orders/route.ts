@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { auth } from "@/lib/auth";
 import { pool, query } from "@/lib/db";
 import { FREE_SHIPPING_THRESHOLD, PROMO_CODES, SHIPPING_RATES } from "@/lib/format";
@@ -6,6 +7,12 @@ import { FREE_SHIPPING_THRESHOLD, PROMO_CODES, SHIPPING_RATES } from "@/lib/form
 export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat membeli produk" },
+      { status: 403 }
+    );
+  }
 
   const { rows: orders } = await query(
     `SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC`,
@@ -36,6 +43,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat membeli produk" },
+      { status: 403 }
+    );
+  }
 
   const body = (await req.json().catch(() => null)) as {
     name?: string;
@@ -61,6 +74,10 @@ export async function POST(req: NextRequest) {
   const notes = String(body?.notes || "").trim() || null;
   const shippingMethod = SHIPPING_RATES[body?.shippingMethod || "regular"] ? String(body?.shippingMethod || "regular") : "regular";
   const paymentMethodRaw = String(body?.paymentMethod || "qris");
+  const allowedPaymentMethods = new Set(["qris", "va", "ewallet", "card"]);
+  const paymentMethod = allowedPaymentMethods.has(paymentMethodRaw)
+    ? paymentMethodRaw
+    : "qris";
 
   if (!name || !email || !phone || !address || !city) {
     return NextResponse.json({ error: "Lengkapi seluruh kolom pengiriman wajib." }, { status: 400 });
@@ -89,7 +106,8 @@ export async function POST(req: NextRequest) {
          (SELECT pi.image_url FROM product_images pi WHERE pi.product_id = p.id ORDER BY pi.is_primary DESC, pi.sort_order ASC LIMIT 1) AS image_url
        FROM cart_items ci
        JOIN products p ON p.id = ci.product_id
-       WHERE ci.user_id = $1`,
+       WHERE ci.user_id = $1
+       FOR UPDATE OF ci, p`,
       [session.user.id]
     );
 
@@ -98,7 +116,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Keranjang belanja kosong." }, { status: 400 });
     }
 
-    const subtotal = cartRes.rows.reduce((sum, r) => sum + Number(r.price) * Number(r.quantity), 0);
+    const insufficient = cartRes.rows.find(
+      (item) => Number(item.quantity) > Number(item.stock)
+    );
+    if (insufficient) {
+      await client.query("ROLLBACK");
+      return NextResponse.json(
+        { error: `Stok ${insufficient.name} tidak cukup untuk jumlah yang diminta.` },
+        { status: 409 }
+      );
+    }
+
+    const subtotal = cartRes.rows.reduce(
+      (sum, r) => sum + Number(r.price) * Number(r.quantity),
+      0
+    );
     let shippingCost = SHIPPING_RATES[shippingMethod].price;
     if (subtotal >= FREE_SHIPPING_THRESHOLD && shippingMethod === "regular") shippingCost = 0;
 
@@ -120,42 +152,44 @@ export async function POST(req: NextRequest) {
     }
 
     const total = Math.max(0, subtotal - discount + shippingCost);
-    const rand = String(Math.floor(100000 + Math.random() * 899999));
-    const orderCode = `NVM-2026-${rand}`;
+    const rand = randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
+    const orderCode = `NVM-${Date.now()}-${rand}`;
 
     const vaBank = String(body?.vaBank || "BCA");
     const ewallet = String(body?.ewalletProvider || "GoPay");
     const paymentLabel =
-      paymentMethodRaw === "va"
+        paymentMethod === "va"
         ? `Virtual Account ${vaBank}`
-        : paymentMethodRaw === "ewallet"
+        : paymentMethod === "ewallet"
           ? `E-Wallet ${ewallet}`
-          : paymentMethodRaw === "card"
+          : paymentMethod === "card"
             ? "Kartu Kredit / Debit"
             : "QRIS Instan";
 
     const vaPrefixes: Record<string, string> = { BCA: "88010", Mandiri: "89508", BNI: "82770", BRI: "12808" };
     const paymentRef =
-      paymentMethodRaw === "va"
+      paymentMethod === "va"
         ? `${vaPrefixes[vaBank] || "88010"} ${rand.slice(0, 3)} ${rand.slice(3)} ${Math.floor(10 + Math.random() * 89)}`
-        : paymentMethodRaw === "qris"
+        : paymentMethod === "qris"
           ? `QRIS-${rand}`
           : null;
 
-    const status = paymentMethodRaw === "card" ? "PAID" : "PENDING";
+    const status = "MENUNGGU";
+    const paymentStatus = "MENUNGGU_PEMBAYARAN";
 
     const orderInsert = await client.query<{ id: number }>(
       `INSERT INTO orders (
-         order_code, user_id, status, payment_method, payment_ref, shipping_method,
+         order_code, user_id, status, payment_method, payment_status, payment_ref, shipping_method,
          shipping_name, shipping_email, shipping_phone, shipping_address, shipping_city,
          shipping_postal, courier_notes, promo_code, subtotal, discount, shipping_cost, total
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
        RETURNING id`,
       [
         orderCode,
         session.user.id,
         status,
         paymentLabel,
+        paymentStatus,
         paymentRef,
         SHIPPING_RATES[shippingMethod].label,
         name,
@@ -180,6 +214,15 @@ export async function POST(req: NextRequest) {
          VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         [orderId, item.product_id, item.name, item.image_url, item.size, item.price, item.quantity]
       );
+      const stockUpdate = await client.query(
+        `UPDATE products
+         SET stock = stock - $1
+         WHERE id = $2 AND stock >= $1`,
+        [item.quantity, item.product_id]
+      );
+      if (stockUpdate.rowCount !== 1) {
+        throw new Error(`Stock update failed for product ${item.product_id}`);
+      }
     }
 
     await client.query(`DELETE FROM cart_items WHERE user_id = $1`, [session.user.id]);
@@ -191,6 +234,7 @@ export async function POST(req: NextRequest) {
         order_code: orderCode,
         status,
         payment_method: paymentLabel,
+        payment_status: paymentStatus,
         payment_ref: paymentRef,
         subtotal,
         discount,

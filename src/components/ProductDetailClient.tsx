@@ -3,23 +3,34 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, Minus, Plus, ShieldCheck, Truck } from "lucide-react";
+import { Minus, Plus, ShieldCheck, Truck } from "lucide-react";
 import { CATEGORY_LABELS, formatPrice } from "@/lib/format";
+import { useSession } from "@/lib/auth-client";
+import { useToast } from "@/components/ToastProvider";
 import type { Product } from "@/lib/types";
 
 export default function ProductDetailClient({ product }: { product: Product }) {
   const router = useRouter();
+  const { data: session } = useSession();
+  const { showToast } = useToast();
+  const user = session?.user as { role?: string } | undefined;
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(product.sizes[1] ?? product.sizes[0] ?? "M");
   const [qty, setQty] = useState(1);
   const [submitting, setSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const mainImage = product.images[selectedImageIdx] ?? product.images[0];
 
   async function addToCart(redirectToCheckout: boolean) {
+    if (user?.role === "admin") {
+      showToast(
+        redirectToCheckout
+          ? "Admin tidak dapat membeli produk"
+          : "Admin tidak dapat menambah ke keranjang"
+      );
+      return;
+    }
     setSubmitting(true);
-    setFeedback(null);
     try {
       const res = await fetch("/api/cart", {
         method: "POST",
@@ -35,17 +46,24 @@ export default function ProductDetailClient({ product }: { product: Product }) {
         return;
       }
       const data = await res.json();
+      if (res.status === 403) {
+        showToast(
+          redirectToCheckout
+            ? "Admin tidak dapat membeli produk"
+            : "Admin tidak dapat menambah ke keranjang"
+        );
+        return;
+      }
       if (!res.ok) {
-        setFeedback(data.error || "Gagal menambahkan produk.");
+        showToast(data.error || "Gagal menambahkan produk.");
         return;
       }
       window.dispatchEvent(new Event("nevermind:cart-updated"));
       if (redirectToCheckout) {
         router.push("/checkout");
-      } else {
-        setFeedback("Berhasil ditambahkan ke keranjang!");
-        setTimeout(() => setFeedback(null), 2500);
       }
+    } catch {
+      showToast("Terjadi kesalahan koneksi.");
     } finally {
       setSubmitting(false);
     }
@@ -76,7 +94,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                     idx === selectedImageIdx ? "border-brand-dark" : "border-brand-border hover:border-brand-dark"
                   }`}
                 >
-                  <img src={img.image_url} alt={`${product.name} ${img.image_type}`} className="w-full h-full object-cover" />
+                  <img src={img.image_url} alt={`${product.name} ${img.image_type}`} width={160} height={160} className="w-full h-full object-cover" />
                   <span className="absolute bottom-0 inset-x-0 bg-brand-dark/80 text-white text-[8px] font-bold uppercase py-0.5 text-center">
                     {img.image_type}
                   </span>
@@ -87,7 +105,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
           <div className="relative flex-1 aspect-square bg-white border border-brand-border overflow-hidden">
             {mainImage && (
-              <img src={mainImage.image_url} alt={product.name} className="w-full h-full object-cover" />
+              <img src={mainImage.image_url} alt={product.name} width={900} height={900} className="w-full h-full object-cover" />
             )}
             {mainImage && (
               <span className="absolute top-4 left-4 bg-white/95 border border-brand-border px-3 py-1 text-[9px] font-bold uppercase tracking-widest">
@@ -151,7 +169,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                   type="button"
                   aria-label="Kurangi jumlah"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-12 h-14 flex items-center justify-center hover:bg-neutral-50"
+                  className="w-12 h-14 flex items-center justify-center hover:bg-neutral-50 active:scale-[0.98] transition-colors duration-200"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
@@ -162,7 +180,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                   type="button"
                   aria-label="Tambah jumlah"
                   onClick={() => setQty((q) => Math.min(product.stock || 1, q + 1))}
-                  className="w-12 h-14 flex items-center justify-center hover:bg-neutral-50"
+                  className="w-12 h-14 flex items-center justify-center hover:bg-neutral-50 active:scale-[0.98] transition-colors duration-200"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
@@ -171,7 +189,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 type="button"
                 disabled={submitting || product.stock < 1}
                 onClick={() => addToCart(false)}
-                className="flex-1 rounded-full bg-brand-dark text-white text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-800 transition-colors disabled:opacity-50"
+                className="flex-1 rounded-full bg-brand-dark text-white text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {submitting ? "Memproses..." : "Tambah ke Keranjang"}
               </button>
@@ -180,17 +198,11 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               type="button"
               disabled={submitting || product.stock < 1}
               onClick={() => addToCart(true)}
-              className="w-full py-4 rounded-full border border-brand-dark text-brand-dark text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-brand-dark hover:text-white transition-colors disabled:opacity-50"
+              className="w-full py-4 rounded-full border border-brand-dark text-brand-dark text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-brand-dark hover:text-white active:scale-[0.98] transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Beli Sekarang
             </button>
 
-            {feedback && (
-              <p role="status" className="flex items-center gap-2 text-xs font-semibold text-emerald-700 pt-1">
-                <Check className="w-4 h-4" />
-                {feedback}
-              </p>
-            )}
           </div>
 
           <div className="border-t border-brand-border pt-6 space-y-3 text-xs text-brand-muted">

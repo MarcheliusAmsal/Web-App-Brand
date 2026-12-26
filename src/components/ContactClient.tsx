@@ -54,7 +54,7 @@ export default function ContactClient() {
                 <label htmlFor="c-msg" className="block text-[10px] font-bold uppercase tracking-widest text-brand-muted mb-1.5">Pesan Anda *</label>
                 <textarea id="c-msg" rows={5} required className="w-full border border-neutral-300 px-4 py-3 text-sm focus:border-brand-dark focus:outline-none" placeholder="Bagaimana kami bisa membantu Anda?" />
               </div>
-              <button type="submit" className="rounded-full bg-brand-dark px-10 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 transition-colors">
+              <button type="submit" className="rounded-full bg-brand-dark px-10 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white hover:bg-neutral-800 active:scale-[0.98] transition-colors duration-200">
                 Kirim Pesan
               </button>
               {sent && (
@@ -113,7 +113,7 @@ export default function ContactClient() {
                     type="button"
                     aria-expanded={open}
                     onClick={() => setOpenIdx(open ? null : idx)}
-                    className="w-full flex items-center justify-between p-6 text-left"
+                    className="w-full flex items-center justify-between p-6 text-left hover:bg-neutral-50 active:scale-[0.99] transition-colors duration-200"
                   >
                     <span className="text-[11px] font-bold uppercase tracking-widest pr-4">{item.q}</span>
                     <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />

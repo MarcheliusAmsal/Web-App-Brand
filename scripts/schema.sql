@@ -98,8 +98,11 @@ CREATE TABLE IF NOT EXISTS orders (
   id SERIAL PRIMARY KEY,
   order_code TEXT NOT NULL UNIQUE,
   user_id TEXT NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
-  status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PAID', 'SHIPPED', 'CANCELLED')),
+  status TEXT NOT NULL DEFAULT 'MENUNGGU' CHECK (status IN ('MENUNGGU', 'DIPROSES', 'DIKIRIM', 'SELESAI')),
   payment_method TEXT NOT NULL,
+  payment_status TEXT NOT NULL DEFAULT 'MENUNGGU_PEMBAYARAN'
+    CHECK (payment_status IN ('MENUNGGU_PEMBAYARAN', 'LUNAS')),
+  paid_at TIMESTAMPTZ,
   payment_ref TEXT,
   shipping_method TEXT NOT NULL,
   shipping_name TEXT NOT NULL,
@@ -116,6 +119,36 @@ CREATE TABLE IF NOT EXISTS orders (
   total INTEGER NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
+UPDATE orders SET payment_status =
+  CASE
+    WHEN payment_status = 'SIMULASI_BERHASIL' THEN 'LUNAS'
+    WHEN payment_status IS NULL THEN 'MENUNGGU_PEMBAYARAN'
+    ELSE payment_status
+  END;
+UPDATE orders SET paid_at = COALESCE(paid_at, NOW())
+WHERE payment_status = 'LUNAS' AND paid_at IS NULL;
+ALTER TABLE orders ALTER COLUMN payment_status SET DEFAULT 'MENUNGGU_PEMBAYARAN';
+ALTER TABLE orders ALTER COLUMN payment_status SET NOT NULL;
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_payment_status_check;
+ALTER TABLE orders ADD CONSTRAINT orders_payment_status_check
+  CHECK (payment_status IN ('MENUNGGU_PEMBAYARAN', 'LUNAS'));
+
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_status_check;
+
+UPDATE orders SET status = CASE
+  WHEN status = 'PENDING' THEN 'MENUNGGU'
+  WHEN status = 'PAID' THEN 'DIPROSES'
+  WHEN status = 'SHIPPED' THEN 'DIKIRIM'
+  WHEN status = 'CANCELLED' THEN 'SELESAI'
+  ELSE status
+END
+WHERE status IN ('PENDING', 'PAID', 'SHIPPED', 'CANCELLED');
+
+ALTER TABLE orders ADD CONSTRAINT orders_status_check
+  CHECK (status IN ('MENUNGGU', 'DIPROSES', 'DIKIRIM', 'SELESAI'));
 
 CREATE TABLE IF NOT EXISTS order_items (
   id SERIAL PRIMARY KEY,

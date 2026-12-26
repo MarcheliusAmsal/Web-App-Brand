@@ -3,6 +3,7 @@ config({ path: ".env.local" });
 
 import { Pool } from "pg";
 import { betterAuth } from "better-auth";
+import { neonConnectionString } from "./db-url";
 
 interface SeedProduct {
   name: string;
@@ -134,11 +135,12 @@ const seedProducts: SeedProduct[] = [
 ];
 
 async function seed() {
-  const connectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!connectionString) {
+  const rawConnectionString = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+  if (!rawConnectionString) {
     throw new Error("Missing DATABASE_URL_UNPOOLED or DATABASE_URL in .env.local");
   }
 
+  const connectionString = neonConnectionString(rawConnectionString);
   const pool = new Pool({ connectionString, ssl: { rejectUnauthorized: false } });
   const auth = betterAuth({
     database: pool,

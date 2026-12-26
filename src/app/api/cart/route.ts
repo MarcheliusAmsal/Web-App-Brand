@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { query } from "@/lib/db";
+import { pool, query } from "@/lib/db";
 import type { CartItemDTO } from "@/lib/types";
 
 async function loadUserCart(userId: string): Promise<CartItemDTO[]> {
@@ -33,6 +33,12 @@ async function loadUserCart(userId: string): Promise<CartItemDTO[]> {
 export async function GET(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat menambah ke keranjang" },
+      { status: 403 }
+    );
+  }
 
   const items = await loadUserCart(session.user.id);
   const count = items.reduce((s, i) => s + Number(i.quantity), 0);
@@ -43,6 +49,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat menambah ke keranjang" },
+      { status: 403 }
+    );
+  }
 
   const body = (await req.json().catch(() => null)) as {
     productId?: number;
@@ -58,24 +70,43 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Data produk atau ukuran tidak valid." }, { status: 400 });
   }
 
-  const prod = await query<{ id: number; stock: number; sizes: string[] }>(
-    `SELECT id, stock, sizes FROM products WHERE id = $1 LIMIT 1`,
-    [productId]
-  );
-  if (!prod.rows.length) {
-    return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
-  }
-  if (prod.rows[0].stock < 1) {
-    return NextResponse.json({ error: "Stok produk sedang habis." }, { status: 409 });
-  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const prod = await client.query<{ id: number; stock: number; sizes: string[] }>(
+      `SELECT id, stock, sizes FROM products WHERE id = $1 FOR UPDATE`,
+      [productId]
+    );
+    if (!prod.rows.length) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    }
 
-  await query(
-    `INSERT INTO cart_items (user_id, product_id, size, quantity)
-     VALUES ($1, $2, $3, LEAST($4, $5))
-     ON CONFLICT (user_id, product_id, size)
-     DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, $5), updated_at = NOW()`,
-    [session.user.id, productId, size, qty, prod.rows[0].stock]
-  );
+    const product = prod.rows[0];
+    if (!product.sizes.includes(size)) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Ukuran produk tidak valid." }, { status: 400 });
+    }
+    if (product.stock < 1) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Stok produk sedang habis." }, { status: 409 });
+    }
+
+    await client.query(
+      `INSERT INTO cart_items (user_id, product_id, size, quantity)
+       VALUES ($1, $2, $3, LEAST($4::int, $5::int))
+       ON CONFLICT (user_id, product_id, size)
+       DO UPDATE SET quantity = LEAST(cart_items.quantity + EXCLUDED.quantity, $5::int), updated_at = NOW()`,
+      [session.user.id, productId, size, qty, product.stock]
+    );
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error("POST /api/cart failed:", error);
+    return NextResponse.json({ error: "Gagal menambahkan produk ke keranjang." }, { status: 500 });
+  } finally {
+    client.release();
+  }
 
   const items = await loadUserCart(session.user.id);
   const count = items.reduce((s, i) => s + Number(i.quantity), 0);
@@ -86,6 +117,12 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat menambah ke keranjang" },
+      { status: 403 }
+    );
+  }
 
   const body = (await req.json().catch(() => null)) as { id?: number; quantity?: number } | null;
   const itemId = Number(body?.id);
@@ -115,6 +152,12 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role === "admin") {
+    return NextResponse.json(
+      { error: "Admin tidak dapat menambah ke keranjang" },
+      { status: 403 }
+    );
+  }
 
   const idParam = req.nextUrl.searchParams.get("id");
   if (idParam) {

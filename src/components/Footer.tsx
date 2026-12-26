@@ -1,6 +1,10 @@
 import Link from "next/link";
+import { getServerSession } from "@/lib/session";
 
-export default function Footer() {
+export default async function Footer() {
+  const session = await getServerSession();
+  const isAdmin = session?.user.role === "admin";
+
   return (
     <footer className="bg-white border-t border-brand-border py-20 px-6 sm:px-10 md:px-20 mt-auto">
       <div className="max-w-[1440px] mx-auto">
@@ -30,7 +34,9 @@ export default function Footer() {
               <Link href="/contact#faq" className="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors">Pengiriman</Link>
               <Link href="/contact#faq" className="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors">Retur</Link>
               <Link href="/contact#faq" className="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors">FAQ</Link>
-              <Link href="/orders" className="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors">Riwayat Pesanan</Link>
+              {!isAdmin && (
+                <Link href="/orders" className="text-[11px] font-semibold uppercase text-brand-muted hover:text-brand-dark transition-colors">Riwayat Pesanan</Link>
+              )}
             </div>
             <div className="flex flex-col gap-4">
               <span className="text-[10px] font-extrabold uppercase tracking-widest text-brand-dark">Brand</span>

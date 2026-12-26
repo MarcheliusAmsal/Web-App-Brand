@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const [usersRes, sessionsRes, rolesRes, ordersRes] = await Promise.all([
+    const [usersRes, sessionsRes, rolesRes, ordersRes, productsRes] = await Promise.all([
       query<{ id: string; name: string; email: string; role: string; createdAt: string }>(
         `SELECT "id", "name", "email", "role", "createdAt"
          FROM "user"
@@ -40,13 +40,19 @@ export async function GET(req: NextRequest) {
         shipping_name: string;
         shipping_email: string;
         payment_method: string;
+        payment_status: string;
         total: number;
         created_at: string;
       }>(
-        `SELECT id, order_code, status, shipping_name, shipping_email, payment_method, total, created_at
+        `SELECT id, order_code, status, shipping_name, shipping_email, payment_method, payment_status, total, created_at
          FROM orders
          ORDER BY created_at DESC
          LIMIT 20`
+      ),
+      query<{ id: number; name: string; stock: number }>(
+        `SELECT id, name, stock
+         FROM products
+         ORDER BY id ASC`
       ),
     ]);
 
@@ -60,6 +66,7 @@ export async function GET(req: NextRequest) {
       })),
       roleCounts: rolesRes.rows,
       recentOrders: ordersRes.rows,
+      productStocks: productsRes.rows,
     });
   } catch (error) {
     console.error("GET /api/admin/stats error:", error);
